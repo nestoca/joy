@@ -264,7 +264,6 @@ func (p *Promotion) labelPartialPullRequest(branch string, err error) error {
 }
 
 func (p *Promotion) completePullRequest() error {
-
 	if err := p.GitProvider.CheckoutCatalogRef(); err != nil {
 		return fmt.Errorf("checking out catalog ref: %w", err)
 	}

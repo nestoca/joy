@@ -39,7 +39,7 @@ func (registries Registries) Auth(ctx context.Context, kubecontext string) error
 func (registry ClusterRegistry) Auth(ctx context.Context, name, kubecontext string) error {
 	fmt.Printf("getting credentials for registry: %s\n", name)
 
-	token, err := sh.ExecfCombined(ctx, registry.AuthCommand, nil)
+	token, err := sh.ExecfStdout(ctx, registry.AuthCommand, nil)
 	if err != nil {
 		return fmt.Errorf("failed to authenticate with registry: %w", err)
 	}

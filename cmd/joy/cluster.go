@@ -16,6 +16,7 @@ import (
 	"github.com/nestoca/joy/api/v1alpha1"
 	"github.com/nestoca/joy/internal/environment"
 	"github.com/nestoca/joy/internal/k8s"
+	"github.com/nestoca/joy/internal/shell"
 	"github.com/nestoca/joy/internal/style"
 	"github.com/nestoca/joy/pkg/catalog"
 )
@@ -46,6 +47,8 @@ func NewClusterCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+
+			cat.WithEnvironments([]string{env.Name})
 
 			data, err := os.ReadFile(filepath.Join(env.Dir, "cluster.yaml"))
 			if err != nil {
@@ -83,6 +86,7 @@ func NewClusterCmd() *cobra.Command {
 	cmd.AddCommand(NewClusterSetupCommand(&cluster))
 	cmd.AddCommand(NewClusterDeployCommand(&cluster))
 	cmd.AddCommand(NewClusterAuthCommand(&cluster))
+	cmd.AddCommand(NewClusterDebugCommand(&cluster))
 
 	return cmd
 }
@@ -270,4 +274,45 @@ func visit(mappings map[string]*v1alpha1.Project, result xcontainer.Set[string],
 		}
 	}
 	result.Add(name)
+}
+
+func NewClusterDebugCommand(cluster *k8s.ClusterDefinition) *cobra.Command {
+	params := k8s.DebugTargetParams{Cluster: cluster}
+
+	cmd := &cobra.Command{
+		Use: "run [release] [pkgPath]",
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			if err := shell.Default.Execf(cmd.Context(), "command -v mirrord", nil); err != nil {
+				return fmt.Errorf("mirrord must be installed on system to run this command")
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			args, params.Subcommand = func() ([]string, []string) {
+				if i := cmd.ArgsLenAtDash(); i > -1 {
+					return args[:i], args[i:]
+				}
+				return args, nil
+			}()
+			params.ReleaseName = func() string {
+				if len(args) == 0 {
+					return ""
+				}
+				return args[0]
+			}()
+			params.PkgPath = func() string {
+				if len(args) == 2 {
+					return args[1]
+				}
+				return "."
+			}()
+			return k8s.DebugTarget(cmd.Context(), params)
+		},
+	}
+
+	cmd.Flags().BoolVar(&params.Debug, "debug", false, "start a headless session with dlv")
+	cmd.Flags().StringVar(&params.Target, "target", "", "target workload to steal traffic from")
+	cmd.Flags().Int32Var(&params.Port, "port", 0, "container port number to debug against")
+
+	return cmd
 }
