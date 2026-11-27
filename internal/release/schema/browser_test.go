@@ -4,9 +4,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	tea "charm.land/bubbletea/v2"
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
-	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/require"
 )
 

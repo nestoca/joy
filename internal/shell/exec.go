@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
+	"sync"
 )
 
 type ExecOption func(*exec.Cmd)
@@ -24,6 +26,16 @@ var (
 	}
 	WithDir = func(dir string) ExecOption {
 		return func(c *exec.Cmd) { c.Dir = dir }
+	}
+	WithEnv = func(vars ...string) ExecOption {
+		return func(c *exec.Cmd) {
+			c.Env = append(c.Env, vars...)
+		}
+	}
+	WithEnviron = func(environ []string) ExecOption {
+		return func(c *exec.Cmd) {
+			c.Env = environ
+		}
 	}
 )
 
@@ -52,25 +64,32 @@ func (shell Shell) Execf(ctx context.Context, format string, args []any, opts ..
 
 func (shell Shell) Exec(ctx context.Context, args []string, opts ...ExecOption) error {
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	cmd.Env = os.Environ()
+	cmd.Dir = shell.dir
+
 	for _, opt := range opts {
 		opt(cmd)
 	}
 
-	if cmd.Dir == "" {
-		cmd.Dir = shell.dir
+	var out SharedBuffer
+	if cmd.Stdout != os.Stdout {
+		cmd.Stdout = makeMultiWriter(cmd.Stdout, &out)
 	}
-
-	var out bytes.Buffer
-	cmd.Stdout = makeMultiWriter(cmd.Stdout, &out)
-	cmd.Stderr = makeMultiWriter(cmd.Stderr, &out)
+	if cmd.Stderr != os.Stderr {
+		cmd.Stderr = makeMultiWriter(cmd.Stderr, &out)
+	}
 
 	if shell.debug {
 		fmt.Println("running:", strings.Join(args, " "))
 	}
 
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("%w: output: %s", err, &out)
+		if output := out.String(); output != "" {
+			return fmt.Errorf("%w: output: %s", err, &out)
+		}
+		return err
 	}
+
 	return nil
 }
 
@@ -84,6 +103,13 @@ func (shell Shell) ExecCombined(ctx context.Context, args []string, opts ...Exec
 func (shell Shell) ExecfCombined(ctx context.Context, format string, args []any, opts ...ExecOption) ([]byte, error) {
 	var out bytes.Buffer
 	opts = append(opts, WithStderr(&out), WithStdout(&out))
+	err := shell.Execf(ctx, format, args, opts...)
+	return bytes.TrimSpace(out.Bytes()), err
+}
+
+func (shell Shell) ExecfStdout(ctx context.Context, format string, args []any, opts ...ExecOption) ([]byte, error) {
+	var out bytes.Buffer
+	opts = append(opts, WithStdout(&out))
 	err := shell.Execf(ctx, format, args, opts...)
 	return bytes.TrimSpace(out.Bytes()), err
 }
@@ -115,4 +141,15 @@ func makeMultiWriter(writers ...io.Writer) io.Writer {
 	default:
 		return io.MultiWriter(result...)
 	}
+}
+
+type SharedBuffer struct {
+	sync.Mutex
+	bytes.Buffer
+}
+
+func (w *SharedBuffer) Write(data []byte) (int, error) {
+	w.Lock()
+	defer w.Unlock()
+	return w.Buffer.Write(data)
 }

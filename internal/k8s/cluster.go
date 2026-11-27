@@ -21,6 +21,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/davidmdm/x/xcontainer"
+
 	"github.com/nestoca/joy/api/v1alpha1"
 	"github.com/nestoca/joy/internal/shell"
 	"github.com/nestoca/joy/internal/wait"
@@ -83,7 +84,7 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 		return fmt.Errorf("failed to start local cluster: %w", err)
 	}
 
-	if context, err := sh.ExecfCombined(ctx, "kubectl config current-context", nil); err != nil {
+	if context, err := sh.ExecfStdout(ctx, "kubectl config current-context", nil); err != nil {
 		return fmt.Errorf("failed to get current kube-context: %w", err)
 	} else if string(context) != "orbstack" {
 		if err := sh.Execf(ctx, "kubectl config use-context orbstack", nil); err != nil {
@@ -296,7 +297,7 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 				if err := wait.Eventually(
 					ctx,
 					func(ctx context.Context) error {
-						output, err := sh.ExecfCombined(ctx, "kubectl --context %s get deployment -l release=%s -o name", []any{cluster.KubeContext, release})
+						output, err := sh.ExecfStdout(ctx, "kubectl --context %s get deployment -l release=%s -o name", []any{cluster.KubeContext, release})
 						if err != nil {
 							return err
 						}
