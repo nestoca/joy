@@ -1,3 +1,10 @@
+## [0.107.0](https://github.com/nestoca/joy/compare/v0.106.0...v0.107.0) (2026-11-30)
+
+
+### Features
+
+* **PLT-7663:** mirrord support for cluster debugging ([f5947bb](https://github.com/nestoca/joy/commit/f5947bbe08dea411e838bd86345cdad71c348c06))
+
 ## [0.106.0](https://github.com/nestoca/joy/compare/v0.105.1...v0.106.0) (2026-11-27)
 
 
