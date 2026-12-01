@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/davidmdm/x/xcontainer"
 	"github.com/fsnotify/fsnotify"
@@ -115,12 +116,20 @@ func NewClusterSetupCommand(cluster *k8s.ClusterDefinition) *cobra.Command {
 }
 
 func NewClusterAuthCommand(cluster *k8s.ClusterDefinition) *cobra.Command {
+	var watch bool
 	cmd := &cobra.Command{
 		Use: "auth",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) (err error) {
+			defer func() {
+				if watch && err == nil {
+					cluster.Registries.WatchAuth(cmd.Context(), cluster.KubeContext)
+				}
+			}()
 			return cluster.Registries.Auth(cmd.Context(), cluster.KubeContext)
 		},
 	}
+
+	cmd.Flags().BoolVar(&watch, "watch", false, "watch registry auth for expiration and refresh in background")
 
 	return cmd
 }
@@ -253,10 +262,13 @@ func Deploy(ctx context.Context, cluster k8s.ClusterDefinition, watch bool, proj
 		return err
 	}
 
-	k8s.DeployResources(ctx, k8s.DeployResourcesParams{
-		Cluster: cluster,
-		Files:   fileChan,
-	})
+	var wg sync.WaitGroup
+	defer wg.Wait()
+
+	if watch {
+		wg.Go(func() { cluster.Registries.WatchAuth(ctx, cluster.KubeContext) })
+	}
+	wg.Go(func() { k8s.DeployResources(ctx, k8s.DeployResourcesParams{Cluster: cluster, Files: fileChan}) })
 
 	return nil
 }

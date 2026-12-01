@@ -197,7 +197,7 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 	results := make(chan Result, len(cluster.Sources))
 	var wg sync.WaitGroup
 
-	fmt.Println("applying", strings.Join(slices.Sorted(maps.Keys(cluster.Sources)), ", "))
+	fmt.Fprintln(os.Stderr, "applying", strings.Join(slices.Sorted(maps.Keys(cluster.Sources)), ", "))
 
 	for name, source := range cluster.Sources {
 		wg.Go(func() {
@@ -235,9 +235,9 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 		done++
 		if result.Err != nil {
 			failedSetup = true
-			fmt.Printf("  (%d/%d) %s: failed to apply after %s: %v\n", done, len(cluster.Sources), result.Name, result.Elapsed, result.Err)
+			fmt.Fprintf(os.Stderr, "  (%d/%d) %s: failed to apply after %s: %v\n", done, len(cluster.Sources), result.Name, result.Elapsed, result.Err)
 		} else {
-			fmt.Printf("  (%d/%d) %s: succeeded after %s\n", done, len(cluster.Sources), result.Name, result.Elapsed)
+			fmt.Fprintf(os.Stderr, "  (%d/%d) %s: succeeded after %s\n", done, len(cluster.Sources), result.Name, result.Elapsed)
 		}
 	}
 
@@ -246,7 +246,7 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 	}
 
 	if requiredProjects := xcontainer.ToSet(cluster.RequiredProjects); len(requiredProjects) > 0 {
-		fmt.Println("setting up required projects")
+		fmt.Fprintln(os.Stderr, "setting up required projects")
 
 		catalogRelative := func(value string) string {
 			result, _ := filepath.Rel(cluster.Cat.Dir, value)
@@ -288,7 +288,7 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 
 		e := make(chan error, len(releases))
 
-		fmt.Println("waiting for required project releases to become ready:", strings.Join(releases, ", "))
+		fmt.Fprintln(os.Stderr, "waiting for required project releases to become ready:", strings.Join(releases, ", "))
 
 		var wg sync.WaitGroup
 		for _, release := range releases {
