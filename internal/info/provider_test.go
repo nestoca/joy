@@ -81,3 +81,17 @@ func runGit(t *testing.T, dir string, args ...string) {
 	output, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(output))
 }
+
+func TestParseCommitsGitHubAuthors(t *testing.T) {
+	data := "{\"sha\":\"aaa\",\"login\":\"alice\"}\n{\"sha\":\"bbb\",\"login\":\"bob\"}\n{\"sha\":\"ccc\",\"login\":\"carol\"}"
+
+	authors, err := parseCommitsGitHubAuthors(data)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"aaa": "alice", "bbb": "bob", "ccc": "carol"}, authors)
+}
+
+func TestParseCommitsGitHubAuthorsEmpty(t *testing.T) {
+	authors, err := parseCommitsGitHubAuthors("")
+	require.NoError(t, err)
+	require.Empty(t, authors)
+}

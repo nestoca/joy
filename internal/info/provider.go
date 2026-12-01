@@ -194,20 +194,24 @@ func (p *defaultProvider) GetCommitsGitHubAuthors(project *v1alpha1.Project, fro
 		repository = fmt.Sprintf("%s/%s", p.gitHubOrganization, project.Name)
 	}
 
-	ghPath := fmt.Sprintf("repos/%s/compare/%s...%s", repository, fromTag, toTag)
-	data, err := github.ExecuteAndGetOutput(".", "api", "--jq", "[.commits[] | {sha: .sha, login: (.author.login // .committer.login)}]", ghPath)
+	// The compare API returns at most 250 commits per page, so larger ranges must be paginated.
+	ghPath := fmt.Sprintf("repos/%s/compare/%s...%s?per_page=100", repository, fromTag, toTag)
+	data, err := github.ExecuteAndGetOutput(".", "api", "--paginate", "--jq", ".commits[] | {sha: .sha, login: (.author.login // .committer.login)}", ghPath)
 	if err != nil {
 		return nil, fmt.Errorf("getting commits GitHub authors: %w", err)
 	}
 
-	var commits []commitInfo
-	err = json.Unmarshal([]byte(data), &commits)
-	if err != nil {
-		return nil, fmt.Errorf("unmarshalling commits GitHub authors: %w", err)
-	}
+	return parseCommitsGitHubAuthors(data)
+}
 
+func parseCommitsGitHubAuthors(data string) (map[string]string, error) {
 	authors := make(map[string]string)
-	for _, commit := range commits {
+	decoder := json.NewDecoder(strings.NewReader(data))
+	for decoder.More() {
+		var commit commitInfo
+		if err := decoder.Decode(&commit); err != nil {
+			return nil, fmt.Errorf("unmarshalling commits GitHub authors: %w", err)
+		}
 		authors[commit.Sha] = commit.Login
 	}
 	return authors, nil
