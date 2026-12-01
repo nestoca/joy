@@ -6,7 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"strconv"
+	"strings"
+	"sync"
+	"time"
 
 	"github.com/davidmdm/x/xerr"
 	corev1 "k8s.io/api/core/v1"
@@ -18,6 +22,7 @@ import (
 type ClusterRegistry struct {
 	URL             string          `json:"url"`
 	AuthCommand     string          `json:"auth"`
+	ExpiresIn       string          `json:"expiresIn"`
 	Helm            bool            `json:"helm"`
 	ContainerImages bool            `json:"images"`
 	TTL             metav1.Duration `json:"ttl"`
@@ -36,8 +41,63 @@ func (registries Registries) Auth(ctx context.Context, kubecontext string) error
 	return xerr.JoinOrdered(errs...)
 }
 
+func (registries Registries) WatchAuth(ctx context.Context, kubecontext string) {
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	for name, registry := range registries {
+		wg.Go(func() {
+			registry.WatchAuthForExpiration(ctx, name, kubecontext)
+		})
+	}
+}
+
+func (registry ClusterRegistry) WatchAuthForExpiration(ctx context.Context, name, kubecontext string) {
+	if registry.ExpiresIn == "" {
+		fmt.Fprintf(os.Stderr, "skipping watch for registry %q: no expiresIn defined\n", name)
+		return
+	}
+	fmt.Fprintf(os.Stderr, "watching registry auth: %s\n", name)
+	var (
+		errBackoffDuration = 5 * time.Second
+		refreshWindow      = 60 * time.Second
+		timer              = time.NewTimer(0)
+	)
+	seconds := func(value int) time.Duration {
+		return time.Duration(value) * time.Second
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+			if err := func() error {
+				result, err := shell.Default.ExecfStdout(ctx, registry.ExpiresIn, nil)
+				if err != nil {
+					return fmt.Errorf("failed to fetch expires: %w", err)
+				}
+				expiresIn, err := strconv.Atoi(strings.TrimSpace(string(result)))
+				if err != nil {
+					return fmt.Errorf("failed to parse exiresIn: %w", err)
+				}
+				if expiresIn := seconds(expiresIn); expiresIn > refreshWindow {
+					timer.Reset(expiresIn - refreshWindow)
+					return nil
+				}
+				if err := registry.Auth(ctx, name, kubecontext); err != nil {
+					return err
+				}
+				timer.Reset(0)
+				return nil
+			}(); err != nil {
+				fmt.Fprintf(os.Stderr, "registry %q: %v", name, err)
+				timer.Reset(errBackoffDuration)
+			}
+		}
+	}
+}
+
 func (registry ClusterRegistry) Auth(ctx context.Context, name, kubecontext string) error {
-	fmt.Printf("getting credentials for registry: %s\n", name)
+	fmt.Fprintf(os.Stderr, "getting credentials for registry: %s\n", name)
 
 	token, err := sh.ExecfStdout(ctx, registry.AuthCommand, nil)
 	if err != nil {
