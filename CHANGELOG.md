@@ -1,3 +1,15 @@
+## [0.109.0](https://github.com/nestoca/joy/compare/v0.108.0...v0.109.0) (2026-12-01)
+
+
+### Features
+
+* **PLT-7745:** filter promotion PR commits by `repositorySubpaths` ([7e8e0b5](https://github.com/nestoca/joy/commit/7e8e0b5eec9b3f1661bae14afd51dc7985fb6541))
+
+
+### Bug Fixes
+
+* **PLT-7745:** paginate GitHub compare API for commit authors ([153508d](https://github.com/nestoca/joy/commit/153508df68a26008246e5a4b40b9c5e26c169af6)), closes [nestoca/catalog#83885](https://github.com/nestoca/catalog/issues/83885)
+
 ## [0.108.0](https://github.com/nestoca/joy/compare/v0.107.0...v0.108.0) (2026-12-01)
 
 
