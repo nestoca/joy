@@ -27,7 +27,7 @@ var ErrGitTagNotFound = errors.New("git tag not found")
 type Provider interface {
 	GetProjectRepository(project *v1alpha1.Project) string
 	GetProjectSourceDir(project *v1alpha1.Project) (string, error)
-	GetCommitsMetadata(projectDir, fromTag, toTag string) ([]*CommitMetadata, error)
+	GetCommitsMetadata(projectDir, fromTag, toTag string, subpaths []string) ([]*CommitMetadata, error)
 	GetCommitsGitHubAuthors(project *v1alpha1.Project, fromTag, toTag string) (map[string]string, error)
 	GetReleaseGitTag(release *v1alpha1.Release) (string, error)
 	GetRelatedPullRequests(release *v1alpha1.Release) ([]*PullRequest, error)
@@ -131,7 +131,9 @@ type commitInfo struct {
 	Login string `json:"login"`
 }
 
-func (p *defaultProvider) GetCommitsMetadata(dir, from, to string) ([]*CommitMetadata, error) {
+// GetCommitsMetadata returns the commits between the from and to tags, limited to those touching the given subpaths.
+// When subpaths is empty, all commits between the tags are returned.
+func (p *defaultProvider) GetCommitsMetadata(dir, from, to string, subpaths []string) ([]*CommitMetadata, error) {
 	for _, tag := range []string{from, to} {
 		if _, err := git.ResolveCommit(dir, tag); err != nil {
 			return nil, retry.Abort(fmt.Errorf("%w: %s", ErrGitTagNotFound, tag))
@@ -139,6 +141,10 @@ func (p *defaultProvider) GetCommitsMetadata(dir, from, to string) ([]*CommitMet
 	}
 
 	gitArgs := []string{"log", "--pretty=format:%H%n%an%n%s%n---END---%n", from + ".." + to}
+	if len(subpaths) > 0 {
+		gitArgs = append(gitArgs, "--")
+		gitArgs = append(gitArgs, subpaths...)
+	}
 	cmd := exec.Command("git", gitArgs...)
 	cmd.Dir = dir
 	output, err := cmd.CombinedOutput()

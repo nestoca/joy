@@ -138,7 +138,7 @@ func TestViewGitLog(t *testing.T) {
 				"sha-1 gh-author-1 msg-1\n" +
 				"sha-2 gh-author-2 msg-2",
 			InfoProviderSetup: func(mock *info.ProviderMock) func(*testing.T) {
-				mock.GetCommitsMetadataFunc = func(projectDir, fromTag, toTag string) ([]*info.CommitMetadata, error) {
+				mock.GetCommitsMetadataFunc = func(projectDir, fromTag, toTag string, subpaths []string) ([]*info.CommitMetadata, error) {
 					return []*info.CommitMetadata{
 						{Sha: "sha-1", Message: "msg-1"},
 						{Sha: "sha-2", Message: "msg-2"},

@@ -162,7 +162,7 @@ func getReleaseInfo(cross *cross.Release, sourceRelease, targetRelease *v1alpha1
 		return &releaseInfo, nil
 	}
 
-	commitsMetadata, err := opts.infoProvider.GetCommitsMetadata(projectDir, olderTag, newerTag)
+	commitsMetadata, err := opts.infoProvider.GetCommitsMetadata(projectDir, olderTag, newerTag, project.Spec.RepositorySubpaths)
 	if errors.Is(err, info.ErrGitTagNotFound) {
 		hint := fmt.Sprintf("check that gitTagTemplate of project %s matches the tags of repository %s", project.Name, repository)
 		if project.File != nil {

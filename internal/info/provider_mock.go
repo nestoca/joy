@@ -4,9 +4,8 @@
 package info
 
 import (
-	"sync"
-
 	"github.com/nestoca/joy/api/v1alpha1"
+	"sync"
 )
 
 // Ensure, that ProviderMock does implement Provider.
@@ -22,7 +21,7 @@ var _ Provider = &ProviderMock{}
 //			GetCommitsGitHubAuthorsFunc: func(project *v1alpha1.Project, fromTag string, toTag string) (map[string]string, error) {
 //				panic("mock out the GetCommitsGitHubAuthors method")
 //			},
-//			GetCommitsMetadataFunc: func(projectDir string, fromTag string, toTag string) ([]*CommitMetadata, error) {
+//			GetCommitsMetadataFunc: func(projectDir string, fromTag string, toTag string, subpaths []string) ([]*CommitMetadata, error) {
 //				panic("mock out the GetCommitsMetadata method")
 //			},
 //			GetProjectRepositoryFunc: func(project *v1alpha1.Project) string {
@@ -31,11 +30,11 @@ var _ Provider = &ProviderMock{}
 //			GetProjectSourceDirFunc: func(project *v1alpha1.Project) (string, error) {
 //				panic("mock out the GetProjectSourceDir method")
 //			},
+//			GetRelatedPullRequestsFunc: func(release *v1alpha1.Release) ([]*PullRequest, error) {
+//				panic("mock out the GetRelatedPullRequests method")
+//			},
 //			GetReleaseGitTagFunc: func(release *v1alpha1.Release) (string, error) {
 //				panic("mock out the GetReleaseGitTag method")
-//			},
-//			ListRelatedPullRequestsFunc: func(release *v1alpha1.Release) ([]*PullRequest, error) {
-//				panic("mock out the ListRelatedPullRequests method")
 //			},
 //		}
 //
@@ -48,7 +47,7 @@ type ProviderMock struct {
 	GetCommitsGitHubAuthorsFunc func(project *v1alpha1.Project, fromTag string, toTag string) (map[string]string, error)
 
 	// GetCommitsMetadataFunc mocks the GetCommitsMetadata method.
-	GetCommitsMetadataFunc func(projectDir string, fromTag string, toTag string) ([]*CommitMetadata, error)
+	GetCommitsMetadataFunc func(projectDir string, fromTag string, toTag string, subpaths []string) ([]*CommitMetadata, error)
 
 	// GetProjectRepositoryFunc mocks the GetProjectRepository method.
 	GetProjectRepositoryFunc func(project *v1alpha1.Project) string
@@ -56,11 +55,11 @@ type ProviderMock struct {
 	// GetProjectSourceDirFunc mocks the GetProjectSourceDir method.
 	GetProjectSourceDirFunc func(project *v1alpha1.Project) (string, error)
 
+	// GetRelatedPullRequestsFunc mocks the GetRelatedPullRequests method.
+	GetRelatedPullRequestsFunc func(release *v1alpha1.Release) ([]*PullRequest, error)
+
 	// GetReleaseGitTagFunc mocks the GetReleaseGitTag method.
 	GetReleaseGitTagFunc func(release *v1alpha1.Release) (string, error)
-
-	// ListRelatedPullRequestsFunc mocks the ListRelatedPullRequests method.
-	ListRelatedPullRequestsFunc func(release *v1alpha1.Release) ([]*PullRequest, error)
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -81,6 +80,8 @@ type ProviderMock struct {
 			FromTag string
 			// ToTag is the toTag argument value.
 			ToTag string
+			// Subpaths is the subpaths argument value.
+			Subpaths []string
 		}
 		// GetProjectRepository holds details about calls to the GetProjectRepository method.
 		GetProjectRepository []struct {
@@ -92,13 +93,13 @@ type ProviderMock struct {
 			// Project is the project argument value.
 			Project *v1alpha1.Project
 		}
-		// GetReleaseGitTag holds details about calls to the GetReleaseGitTag method.
-		GetReleaseGitTag []struct {
+		// GetRelatedPullRequests holds details about calls to the GetRelatedPullRequests method.
+		GetRelatedPullRequests []struct {
 			// Release is the release argument value.
 			Release *v1alpha1.Release
 		}
-		// ListRelatedPullRequests holds details about calls to the ListRelatedPullRequests method.
-		ListRelatedPullRequests []struct {
+		// GetReleaseGitTag holds details about calls to the GetReleaseGitTag method.
+		GetReleaseGitTag []struct {
 			// Release is the release argument value.
 			Release *v1alpha1.Release
 		}
@@ -107,8 +108,8 @@ type ProviderMock struct {
 	lockGetCommitsMetadata      sync.RWMutex
 	lockGetProjectRepository    sync.RWMutex
 	lockGetProjectSourceDir     sync.RWMutex
+	lockGetRelatedPullRequests  sync.RWMutex
 	lockGetReleaseGitTag        sync.RWMutex
-	lockListRelatedPullRequests sync.RWMutex
 }
 
 // GetCommitsGitHubAuthors calls GetCommitsGitHubAuthorsFunc.
@@ -156,15 +157,17 @@ func (mock *ProviderMock) GetCommitsGitHubAuthorsCalls() []struct {
 }
 
 // GetCommitsMetadata calls GetCommitsMetadataFunc.
-func (mock *ProviderMock) GetCommitsMetadata(projectDir string, fromTag string, toTag string) ([]*CommitMetadata, error) {
+func (mock *ProviderMock) GetCommitsMetadata(projectDir string, fromTag string, toTag string, subpaths []string) ([]*CommitMetadata, error) {
 	callInfo := struct {
 		ProjectDir string
 		FromTag    string
 		ToTag      string
+		Subpaths   []string
 	}{
 		ProjectDir: projectDir,
 		FromTag:    fromTag,
 		ToTag:      toTag,
+		Subpaths:   subpaths,
 	}
 	mock.lockGetCommitsMetadata.Lock()
 	mock.calls.GetCommitsMetadata = append(mock.calls.GetCommitsMetadata, callInfo)
@@ -176,7 +179,7 @@ func (mock *ProviderMock) GetCommitsMetadata(projectDir string, fromTag string, 
 		)
 		return commitMetadatasOut, errOut
 	}
-	return mock.GetCommitsMetadataFunc(projectDir, fromTag, toTag)
+	return mock.GetCommitsMetadataFunc(projectDir, fromTag, toTag, subpaths)
 }
 
 // GetCommitsMetadataCalls gets all the calls that were made to GetCommitsMetadata.
@@ -187,11 +190,13 @@ func (mock *ProviderMock) GetCommitsMetadataCalls() []struct {
 	ProjectDir string
 	FromTag    string
 	ToTag      string
+	Subpaths   []string
 } {
 	var calls []struct {
 		ProjectDir string
 		FromTag    string
 		ToTag      string
+		Subpaths   []string
 	}
 	mock.lockGetCommitsMetadata.RLock()
 	calls = mock.calls.GetCommitsMetadata
@@ -270,6 +275,42 @@ func (mock *ProviderMock) GetProjectSourceDirCalls() []struct {
 	return calls
 }
 
+// GetRelatedPullRequests calls GetRelatedPullRequestsFunc.
+func (mock *ProviderMock) GetRelatedPullRequests(release *v1alpha1.Release) ([]*PullRequest, error) {
+	callInfo := struct {
+		Release *v1alpha1.Release
+	}{
+		Release: release,
+	}
+	mock.lockGetRelatedPullRequests.Lock()
+	mock.calls.GetRelatedPullRequests = append(mock.calls.GetRelatedPullRequests, callInfo)
+	mock.lockGetRelatedPullRequests.Unlock()
+	if mock.GetRelatedPullRequestsFunc == nil {
+		var (
+			pullRequestsOut []*PullRequest
+			errOut          error
+		)
+		return pullRequestsOut, errOut
+	}
+	return mock.GetRelatedPullRequestsFunc(release)
+}
+
+// GetRelatedPullRequestsCalls gets all the calls that were made to GetRelatedPullRequests.
+// Check the length with:
+//
+//	len(mockedProvider.GetRelatedPullRequestsCalls())
+func (mock *ProviderMock) GetRelatedPullRequestsCalls() []struct {
+	Release *v1alpha1.Release
+} {
+	var calls []struct {
+		Release *v1alpha1.Release
+	}
+	mock.lockGetRelatedPullRequests.RLock()
+	calls = mock.calls.GetRelatedPullRequests
+	mock.lockGetRelatedPullRequests.RUnlock()
+	return calls
+}
+
 // GetReleaseGitTag calls GetReleaseGitTagFunc.
 func (mock *ProviderMock) GetReleaseGitTag(release *v1alpha1.Release) (string, error) {
 	callInfo := struct {
@@ -303,41 +344,5 @@ func (mock *ProviderMock) GetReleaseGitTagCalls() []struct {
 	mock.lockGetReleaseGitTag.RLock()
 	calls = mock.calls.GetReleaseGitTag
 	mock.lockGetReleaseGitTag.RUnlock()
-	return calls
-}
-
-// ListRelatedPullRequests calls ListRelatedPullRequestsFunc.
-func (mock *ProviderMock) GetRelatedPullRequests(release *v1alpha1.Release) ([]*PullRequest, error) {
-	callInfo := struct {
-		Release *v1alpha1.Release
-	}{
-		Release: release,
-	}
-	mock.lockListRelatedPullRequests.Lock()
-	mock.calls.ListRelatedPullRequests = append(mock.calls.ListRelatedPullRequests, callInfo)
-	mock.lockListRelatedPullRequests.Unlock()
-	if mock.ListRelatedPullRequestsFunc == nil {
-		var (
-			pullRequestsOut []*PullRequest
-			errOut          error
-		)
-		return pullRequestsOut, errOut
-	}
-	return mock.ListRelatedPullRequestsFunc(release)
-}
-
-// ListRelatedPullRequestsCalls gets all the calls that were made to ListRelatedPullRequests.
-// Check the length with:
-//
-//	len(mockedProvider.ListRelatedPullRequestsCalls())
-func (mock *ProviderMock) ListRelatedPullRequestsCalls() []struct {
-	Release *v1alpha1.Release
-} {
-	var calls []struct {
-		Release *v1alpha1.Release
-	}
-	mock.lockListRelatedPullRequests.RLock()
-	calls = mock.calls.ListRelatedPullRequests
-	mock.lockListRelatedPullRequests.RUnlock()
 	return calls
 }
