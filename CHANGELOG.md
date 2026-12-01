@@ -1,3 +1,10 @@
+## [0.108.0](https://github.com/nestoca/joy/compare/v0.107.0...v0.108.0) (2026-12-01)
+
+
+### Features
+
+* **PLT-7748:** add registry auth watching support to cluster commands ([fcede9b](https://github.com/nestoca/joy/commit/fcede9b44cd3e52f7438b5ebdb87122f4e8123cd))
+
 ## [0.107.0](https://github.com/nestoca/joy/compare/v0.106.0...v0.107.0) (2026-11-30)
 
 
