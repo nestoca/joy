@@ -148,7 +148,7 @@ func TestGetReleaseInfo(t *testing.T) {
 					GetProjectSourceDirFunc: func(_ *v1alpha1.Project) (string, error) {
 						return "/some/dir", nil
 					},
-					GetCommitsMetadataFunc: func(_, _, _ string) ([]*info.CommitMetadata, error) {
+					GetCommitsMetadataFunc: func(_, _, _ string, _ []string) ([]*info.CommitMetadata, error) {
 						return nil, errors.New("fatal: ambiguous argument 'api/v1.0.0..api/v1.0.1'")
 					},
 				},
@@ -185,7 +185,7 @@ func TestGetReleaseInfo(t *testing.T) {
 					GetProjectSourceDirFunc: func(_ *v1alpha1.Project) (string, error) {
 						return "/some/dir", nil
 					},
-					GetCommitsMetadataFunc: func(_, _, _ string) ([]*info.CommitMetadata, error) {
+					GetCommitsMetadataFunc: func(_, _, _ string, _ []string) ([]*info.CommitMetadata, error) {
 						return nil, fmt.Errorf("%w: v0.18.1", info.ErrGitTagNotFound)
 					},
 				},
@@ -216,7 +216,7 @@ func TestGetReleaseInfo(t *testing.T) {
 					GetProjectSourceDirFunc: func(_ *v1alpha1.Project) (string, error) {
 						return "/some/dir", nil
 					},
-					GetCommitsMetadataFunc: func(_, _, _ string) ([]*info.CommitMetadata, error) {
+					GetCommitsMetadataFunc: func(_, _, _ string, _ []string) ([]*info.CommitMetadata, error) {
 						return []*info.CommitMetadata{
 							{Sha: "abc1234", Author: "Alice", Message: "feat: add thing"},
 						}, nil

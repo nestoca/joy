@@ -52,7 +52,7 @@ func setupDefaultMockInfoProvider(provider *info.ProviderMock) {
 		GetCommitsGitHubAuthorsFunc: func(project *v1alpha1.Project, fromTag string, toTag string) (map[string]string, error) {
 			return nil, nil
 		},
-		GetCommitsMetadataFunc: func(projectDir string, fromTag string, toTag string) ([]*info.CommitMetadata, error) {
+		GetCommitsMetadataFunc: func(projectDir string, fromTag string, toTag string, subpaths []string) ([]*info.CommitMetadata, error) {
 			return nil, nil
 		},
 		GetProjectRepositoryFunc: func(project *v1alpha1.Project) string {
@@ -406,7 +406,7 @@ func TestPromotion(t *testing.T) {
 				}
 
 				setupDefaultMockInfoProvider(args.infoProvider)
-				args.infoProvider.GetCommitsMetadataFunc = func(projectDir, fromTag, toTag string) ([]*info.CommitMetadata, error) {
+				args.infoProvider.GetCommitsMetadataFunc = func(projectDir, fromTag, toTag string, subpaths []string) ([]*info.CommitMetadata, error) {
 					var commits []*info.CommitMetadata
 					for i := range 1000 {
 						commits = append(commits, &info.CommitMetadata{
@@ -693,7 +693,7 @@ func TestPromotionDoesNotLabelPullRequestWithMissingGitTag(t *testing.T) {
 	}
 	infoProvider := new(info.ProviderMock)
 	setupDefaultMockInfoProvider(infoProvider)
-	infoProvider.GetCommitsMetadataFunc = func(projectDir, fromTag, toTag string) ([]*info.CommitMetadata, error) {
+	infoProvider.GetCommitsMetadataFunc = func(projectDir, fromTag, toTag string, subpaths []string) ([]*info.CommitMetadata, error) {
 		return nil, fmt.Errorf("%w: %s", info.ErrGitTagNotFound, fromTag)
 	}
 
