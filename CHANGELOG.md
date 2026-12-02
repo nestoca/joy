@@ -1,3 +1,10 @@
+## [0.110.0](https://github.com/nestoca/joy/compare/v0.109.0...v0.110.0) (2026-12-02)
+
+
+### Features
+
+* **PLT-7756:** support non-local and non-joy based clusters ([13db5db](https://github.com/nestoca/joy/commit/13db5db7309ddfffd852a062d777af120791c8a4))
+
 ## [0.109.0](https://github.com/nestoca/joy/compare/v0.108.0...v0.109.0) (2026-12-01)
 
 
