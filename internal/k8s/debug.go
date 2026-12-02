@@ -44,19 +44,27 @@ func DebugTarget(ctx context.Context, params DebugTargetParams) error {
 	// or by searching the catalog for the name provided.
 	release, err := func() (*v1alpha1.Release, error) {
 		if params.ReleaseName == "" {
-			output, err := shell.Default.ExecfStdout(
-				ctx,
-				`kubectl --context %s -n %s get releases --template '{{ range .items }}{{ printf "%%s\n" .metadata.name }}{{ end }}'`,
-				[]any{params.Cluster.KubeContext, params.Cluster.Env.Name},
-			)
+			options, err := func() ([]string, error) {
+				if params.Cluster.IsJoyCluster != nil && !*params.Cluster.IsJoyCluster {
+					return params.Cluster.Cat.GetReleaseNames(), nil
+				}
+				output, err := shell.Default.ExecfStdout(
+					ctx,
+					`kubectl --context %s -n %s get releases --template '{{ range .items }}{{ printf "%%s\n" .metadata.name }}{{ end }}'`,
+					[]any{params.Cluster.KubeContext, params.Cluster.Env.Name},
+				)
+				if err != nil {
+					return nil, fmt.Errorf("failed to lookup releases from cluster: %w", err)
+				}
+				return strings.Fields(string(output)), nil
+			}()
 			if err != nil {
-				return nil, fmt.Errorf("failed to lookup releases from cluster: %w", err)
+				return nil, fmt.Errorf("failed to determine release options: %w", err)
 			}
-			releaseOptions := strings.Fields(string(output))
-			if len(releaseOptions) == 0 {
+			if len(options) == 0 {
 				return nil, fmt.Errorf("no releases found in cluster")
 			}
-			if err := survey.AskOne(&survey.Select{Message: "Which release do you want to run?", Options: releaseOptions}, &params.ReleaseName); err != nil {
+			if err := survey.AskOne(&survey.Select{Message: "Which release do you want to run?", Options: options}, &params.ReleaseName); err != nil {
 				return nil, err
 			}
 		}
@@ -77,19 +85,21 @@ func DebugTarget(ctx context.Context, params DebugTargetParams) error {
 		return err
 	}
 
-	// Hydrate the release with the actual values found in cluster so that we can determine the list of possible candidate workloads.
-	data, err := shell.Default.ExecfStdout(
-		ctx,
-		"kubectl --context %s -n %s get release %s -o json",
-		[]any{params.Cluster.KubeContext, params.Cluster.Env.Name, release.Name},
-	)
-	if err != nil {
-		return fmt.Errorf("failed to fetch release from api: %w", err)
-	}
+	if params.Cluster.IsJoyCluster == nil || *params.Cluster.IsJoyCluster {
+		// Hydrate the release with the actual values found in cluster so that we can determine the list of possible candidate workloads.
+		data, err := shell.Default.ExecfStdout(
+			ctx,
+			"kubectl --context %s -n %s get release %s -o json",
+			[]any{params.Cluster.KubeContext, params.Cluster.Env.Name, release.Name},
+		)
+		if err != nil {
+			return fmt.Errorf("failed to fetch release from api: %w", err)
+		}
 
-	release.Spec.Values = nil
-	if err := json.Unmarshal(data, release); err != nil {
-		return fmt.Errorf("failed to unmarshal release from api into release: %w", err)
+		release.Spec.Values = nil
+		if err := json.Unmarshal(data, release); err != nil {
+			return fmt.Errorf("failed to unmarshal release from api into release: %w", err)
+		}
 	}
 
 	cfg, err := config.Load(ctx, "", params.Cluster.Cat.Dir)

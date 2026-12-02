@@ -3,7 +3,9 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,6 +22,7 @@ import (
 	"github.com/nestoca/joy/internal/shell"
 	"github.com/nestoca/joy/internal/style"
 	"github.com/nestoca/joy/pkg/catalog"
+	"github.com/nestoca/survey/v2"
 )
 
 func NewClusterCmd() *cobra.Command {
@@ -37,7 +40,20 @@ func NewClusterCmd() *cobra.Command {
 
 			env, err = func() (*v1alpha1.Environment, error) {
 				if envName == "" {
-					return environment.SelectSingle(cat.Environments, nil, "select which environment")
+					var options []string
+					for _, env := range cat.Environments {
+						if _, err := os.Stat(filepath.Join(env.Dir, "cluster.yaml")); err == nil {
+							options = append(options, env.Name)
+						} else if !errors.Is(err, fs.ErrNotExist) {
+							return nil, fmt.Errorf("failed to inspect catalog filesystem for environments: %w", err)
+						}
+					}
+					if len(options) == 0 {
+						return nil, fmt.Errorf("none of the available environments supports cluster commands")
+					}
+					if err := survey.AskOne(&survey.Select{Message: "Select your environment", Options: options}, &envName); err != nil {
+						return nil, err
+					}
 				}
 				env := environment.FindByName(cat.Environments, envName)
 				if env == nil {
@@ -99,6 +115,12 @@ func NewClusterSetupCommand(cluster *k8s.ClusterDefinition) *cobra.Command {
 		Use:  "setup",
 		Args: cobra.ExactArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cluster.DisableLocalSetup {
+				return fmt.Errorf("cannot setup cluster locally: local setup is disabled")
+			}
+			if deploy && cluster.IsJoyCluster != nil && !*cluster.IsJoyCluster {
+				return fmt.Errorf("cannot deploy resources to cluster: target does not manage joy resources")
+			}
 			if err := k8s.Setup(cmd.Context(), *cluster); err != nil {
 				return fmt.Errorf("failed to setup cluster: %w", err)
 			}
@@ -120,6 +142,9 @@ func NewClusterAuthCommand(cluster *k8s.ClusterDefinition) *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "auth",
 		RunE: func(cmd *cobra.Command, args []string) (err error) {
+			if cluster.DisableLocalSetup {
+				return fmt.Errorf("cannot setup cluster auth: local setup is disabled")
+			}
 			defer func() {
 				if watch && err == nil {
 					cluster.Registries.WatchAuth(cmd.Context(), cluster.KubeContext)
@@ -140,6 +165,9 @@ func NewClusterDeployCommand(cluster *k8s.ClusterDefinition) *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "deploy",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cluster.IsJoyCluster != nil && !*cluster.IsJoyCluster {
+				return fmt.Errorf("cannot deploy resources to cluster: target does not manage joy resources")
+			}
 			return Deploy(cmd.Context(), *cluster, watch, args)
 		},
 	}

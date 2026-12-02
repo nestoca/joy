@@ -34,15 +34,17 @@ var (
 )
 
 type ClusterDefinition struct {
-	KubeContext      string                `json:"kubeContext"`
-	SetupCommands    []SetupCommand        `json:"setupCommands"`
-	Registries       Registries            `json:"registries"`
-	Sources          map[string]Source     `json:"sources"`
-	JoyOperator      JoyOperatorDefinition `json:"joyOperator"`
-	RequiredProjects []string              `json:"requiredProjects"`
-	Recreate         bool                  `json:"-"`
-	Env              *v1alpha1.Environment `json:"-"`
-	Cat              *catalog.Catalog      `json:"-"`
+	KubeContext       string                `json:"kubeContext"`
+	DisableLocalSetup bool                  `json:"disableLocalSetup"`
+	IsJoyCluster      *bool                 `json:"isJoyCluster"`
+	SetupCommands     []SetupCommand        `json:"setupCommands"`
+	Registries        Registries            `json:"registries"`
+	Sources           map[string]Source     `json:"sources"`
+	JoyOperator       JoyOperatorDefinition `json:"joyOperator"`
+	RequiredProjects  []string              `json:"requiredProjects"`
+	Recreate          bool                  `json:"-"`
+	Env               *v1alpha1.Environment `json:"-"`
+	Cat               *catalog.Catalog      `json:"-"`
 }
 
 type JoyOperatorDefinition struct {
