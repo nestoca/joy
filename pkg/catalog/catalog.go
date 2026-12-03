@@ -35,6 +35,7 @@ type Catalog struct {
 	Environments []*v1alpha1.Environment
 	Releases     ReleaseList
 	Projects     []*v1alpha1.Project
+	Overlays     v1alpha1.Overlays
 	Root         *v1alpha1.Catalog
 	Files        []*yml.File
 }
@@ -109,6 +110,14 @@ func Load(ctx context.Context, dir string, validChartRefs []string) (*Catalog, e
 		if err != nil {
 			return nil, fmt.Errorf("loading catalog resource file: %w", err)
 		}
+	}
+
+	for _, file := range c.GetFilesByKind(v1alpha1.OverlayKind) {
+		overlay, err := v1alpha1.NewOverlay(file)
+		if err != nil {
+			return nil, fmt.Errorf("loading overlay: %w", err)
+		}
+		c.Overlays = append(c.Overlays, overlay)
 	}
 
 	c.Environments, err = c.loadEnvironments(nil, true)
@@ -288,7 +297,8 @@ func isValid(file *yml.File) bool {
 	return v1alpha1.IsValidEnvironment(file.ApiVersion, file.Kind) ||
 		v1alpha1.IsValidRelease(file.ApiVersion, file.Kind) ||
 		v1alpha1.IsValidProject(file.ApiVersion, file.Kind) ||
-		v1alpha1.IsValidCatalog(file.ApiVersion, file.Kind)
+		v1alpha1.IsValidCatalog(file.ApiVersion, file.Kind) ||
+		v1alpha1.IsValidOverlay(file.ApiVersion, file.Kind)
 }
 
 // GetFilesByKind returns all files of the given kind.

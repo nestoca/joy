@@ -26,6 +26,7 @@ import (
 
 type RenderParams struct {
 	Release    *v1alpha1.Release
+	Overlays   v1alpha1.Overlays
 	Chart      *helm.ChartFS
 	Helm       helm.PullRenderer
 	ValuesOnly bool
@@ -47,7 +48,7 @@ func Render(ctx context.Context, params RenderParams) (string, error) {
 		return "", err
 	}
 
-	values, err := HydrateValues(release, params.Chart)
+	values, err := HydrateValues(release, params.Overlays, params.Chart)
 	if err != nil {
 		return "", fmt.Errorf("hydrating values: %w", err)
 	}
@@ -67,7 +68,7 @@ func Render(ctx context.Context, params RenderParams) (string, error) {
 	return params.Helm.Render(ctx, opts)
 }
 
-func HydrateValues(release *v1alpha1.Release, chart *helm.ChartFS) (map[string]any, error) {
+func HydrateValues(release *v1alpha1.Release, overlays v1alpha1.Overlays, chart *helm.ChartFS) (map[string]any, error) {
 	params := struct {
 		Release     *v1alpha1.Release
 		Environment *v1alpha1.Environment
@@ -116,6 +117,11 @@ func HydrateValues(release *v1alpha1.Release, chart *helm.ChartFS) (map[string]a
 	var result map[string]any
 	if err := yaml.Unmarshal(builder.Bytes(), &result); err != nil {
 		return nil, fmt.Errorf("unmarhalling: %v", err)
+	}
+
+	result, err = overlays.Apply(result)
+	if err != nil {
+		return nil, fmt.Errorf("applying overlays: %w", err)
 	}
 
 	result, err = unifyValues(result, chart)

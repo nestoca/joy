@@ -579,6 +579,7 @@ func TestSchemaUnification(t *testing.T) {
 					Spec:        v1alpha1.ReleaseSpec{Values: tc.Values},
 					Environment: &v1alpha1.Environment{},
 				},
+				nil,
 				&helm.ChartFS{FS: mockFS},
 			)
 

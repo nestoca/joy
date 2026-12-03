@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"cuelang.org/go/cue/cuecontext"
 
 	"github.com/TwiN/go-color"
+	"github.com/davidmdm/x/xcontainer"
 	"github.com/davidmdm/x/xerr"
 	"github.com/pkg/browser"
 	"github.com/spf13/cobra"
@@ -374,6 +376,7 @@ func NewReleaseRenderCmd() *cobra.Command {
 		normalize    bool
 		debug        bool
 		useRawYaml   bool
+		labels       = map[string]string{}
 	)
 
 	cmd := &cobra.Command{
@@ -523,6 +526,11 @@ func NewReleaseRenderCmd() *cobra.Command {
 					return nil, fmt.Errorf("loading catalog (%s): %w", path, err)
 				}
 
+				overlays, err := cat.Overlays.Match(labels)
+				if err != nil {
+					return nil, fmt.Errorf("matching overlays against labels: %w", err)
+				}
+
 				cat.WithEnvironments(environments)
 				cat.WithReleases(releases)
 
@@ -551,6 +559,7 @@ func NewReleaseRenderCmd() *cobra.Command {
 
 						params := render.RenderParams{
 							Release:    releaseItem,
+							Overlays:   overlays,
 							Chart:      chart,
 							Helm:       helm.CLI{IO: internal.IoFromCommand(cmd), Debug: debug},
 							ValuesOnly: valuesOnly,
@@ -590,19 +599,12 @@ func NewReleaseRenderCmd() *cobra.Command {
 				return results, nil
 			}
 
-			orderedKeys := func(maps ...map[string]string) []string {
-				dedup := map[string]struct{}{}
-				for _, m := range maps {
-					for key := range m {
-						dedup[key] = struct{}{}
-					}
+			orderedKeys := func(items ...map[string]string) []string {
+				set := make(xcontainer.Set[string])
+				for _, m := range items {
+					set = set.Union(xcontainer.SetFrom(maps.Keys(m)))
 				}
-				var keys []string
-				for key := range dedup {
-					keys = append(keys, key)
-				}
-				slices.Sort(keys)
-				return keys
+				return slices.Sorted(set.All())
 			}
 
 			header := func(name string) string {
@@ -679,6 +681,14 @@ func NewReleaseRenderCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&debug, "debug", false, "send the --debug flag to the helm cli")
 	cmd.Flags().BoolVar(&normalize, "normalize", false, "decodes and re-encodes the rendered yaml into a normalized format so that templating diffs are ignored")
 	cmd.Flags().BoolVar(&useRawYaml, "raw-yaml", false, "use raw release yaml instead of joy parsed releases for rendering")
+	cmd.Flags().Func("label", "labels to be evaluated against catalog overlays", func(text string) error {
+		k, v, ok := strings.Cut(text, "=")
+		if !ok {
+			return fmt.Errorf("label must be of format key=value but got: %s", text)
+		}
+		labels[k] = v
+		return nil
+	})
 
 	return cmd
 }
