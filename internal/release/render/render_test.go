@@ -524,6 +524,7 @@ func TestSchemaUnification(t *testing.T) {
 		Name           string
 		ReadFileFunc   func(string) ([]byte, error)
 		Values         map[string]any
+		Overlays       v1alpha1.Overlays
 		ExpectedValues map[string]any
 		ExpectedError  string
 	}{
@@ -568,6 +569,40 @@ func TestSchemaUnification(t *testing.T) {
 			Values:         map[string]any{"successCondition": "x > 100"},
 			ExpectedValues: map[string]any{"successCondition": "x > 100"},
 		},
+		{
+			Name: "applies overlays before schema",
+			ReadFileFunc: func(name string) ([]byte, error) {
+				return []byte(`#values: { color: "r" | "g" | *"b", tag: string }`), nil
+			},
+			Values: map[string]any{"color": "cyan", "tag": "v1"},
+			Overlays: v1alpha1.Overlays{
+				{Spec: v1alpha1.OverlaySpec{Patch: v1alpha1.OverlayPatch{Merge: map[string]any{"color": nil}}}},
+				{Spec: v1alpha1.OverlaySpec{Patch: v1alpha1.OverlayPatch{JSONPatch: []v1alpha1.JSONPatch{{Operation: "replace", Path: "/tag", Value: "v2"}}}}},
+			},
+			ExpectedValues: map[string]any{"color": "b", "tag": "v2"},
+		},
+		{
+			Name: "overlay values are validated by schema",
+			ReadFileFunc: func(name string) ([]byte, error) {
+				return []byte(`#values: { size: int }`), nil
+			},
+			Values: map[string]any{"size": 1},
+			Overlays: v1alpha1.Overlays{
+				{Spec: v1alpha1.OverlaySpec{Patch: v1alpha1.OverlayPatch{Merge: map[string]any{"size": "big"}}}},
+			},
+			ExpectedError: `unifying with chart schema: validating values: #values.size: conflicting values int and "big" (mismatched types int and string)`,
+		},
+		{
+			Name: "fails to apply overlay",
+			ReadFileFunc: func(name string) ([]byte, error) {
+				return nil, os.ErrNotExist
+			},
+			Values: map[string]any{},
+			Overlays: v1alpha1.Overlays{
+				{Spec: v1alpha1.OverlaySpec{Patch: v1alpha1.OverlayPatch{JSONPatch: []v1alpha1.JSONPatch{{Operation: "remove", Path: "/missing"}}}}},
+			},
+			ExpectedError: "applying overlays: failed to apply json patch: error in remove for path: '/missing': unable to remove nonexistent key: missing: missing value",
+		},
 	}
 
 	for _, tc := range cases {
@@ -579,6 +614,7 @@ func TestSchemaUnification(t *testing.T) {
 					Spec:        v1alpha1.ReleaseSpec{Values: tc.Values},
 					Environment: &v1alpha1.Environment{},
 				},
+				tc.Overlays,
 				&helm.ChartFS{FS: mockFS},
 			)
 

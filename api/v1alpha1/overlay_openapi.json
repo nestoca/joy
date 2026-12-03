@@ -1,0 +1,85 @@
+{
+  "type": "object",
+  "required": ["spec"],
+  "properties": {
+    "spec": {
+      "type": "object",
+      "required": ["priority"],
+      "properties": {
+        "priority": {
+          "type": "integer"
+        },
+        "selector": {
+          "type": "object",
+          "properties": {
+            "matchLabels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "matchExpressions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["key", "operator"],
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "operator": {
+                    "type": "string"
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "patch": {
+          "type": "object",
+          "properties": {
+            "json": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["op", "path"],
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "type": "string",
+                    "enum": ["add", "remove", "replace", "copy", "move", "test"]
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "x-kubernetes-preserve-unknown-fields": true
+                  }
+                }
+              }
+            },
+            "merge": {
+              "type": "object",
+              "x-kubernetes-preserve-unknown-fields": true
+            }
+          },
+          "x-kubernetes-validations": [
+            {
+              "rule": "has(self.json) != has(self.merge)",
+              "message": "json and merge patches are mutually exclusive and one is required"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
+

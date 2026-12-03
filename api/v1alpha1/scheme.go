@@ -11,6 +11,7 @@ const (
 	EnvironmentKind = "Environment"
 	ProjectKind     = "Project"
 	CatalogKind     = "Catalog"
+	OverlayKind     = "Overlay"
 )
 
 // PreviewLabel marks a release as a preview copy created by `joy release preview`.
@@ -27,6 +28,7 @@ var (
 	ProjectGK     = schema.GroupKind{Group: Group, Kind: ProjectKind}
 	ReleaseGK     = schema.GroupKind{Group: Group, Kind: ReleaseKind}
 	CatalogGK     = schema.GroupKind{Group: Group, Kind: CatalogKind}
+	OverlayGK     = schema.GroupKind{Group: Group, Kind: OverlayKind}
 )
 
 var (
@@ -34,6 +36,7 @@ var (
 	ProjectGVK     = schema.GroupVersionKind{Group: Group, Version: Version, Kind: ProjectKind}
 	ReleaseGVK     = schema.GroupVersionKind{Group: Group, Version: Version, Kind: ReleaseKind}
 	CatalogGVK     = schema.GroupVersionKind{Group: Group, Version: Version, Kind: CatalogKind}
+	OverlayGVK     = schema.GroupVersionKind{Group: Group, Version: Version, Kind: OverlayKind}
 )
 
 // GroupVersionResource identifiers, using the plural resource names defined by
@@ -43,4 +46,5 @@ var (
 	ProjectGVR     = GroupVersion.WithResource("projects")
 	ReleaseGVR     = GroupVersion.WithResource("releases")
 	CatalogGVR     = GroupVersion.WithResource("catalogs")
+	OverlayGVR     = GroupVersion.WithResource("overlays")
 )
