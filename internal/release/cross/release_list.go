@@ -11,7 +11,6 @@ import (
 	"golang.org/x/mod/semver"
 
 	"github.com/nestoca/joy/api/v1alpha1"
-	"github.com/nestoca/joy/internal/references"
 	"github.com/nestoca/joy/internal/release/filtering"
 	"github.com/nestoca/joy/internal/yml"
 )
@@ -242,9 +241,6 @@ func (r *ReleaseList) ResolveProjectRefs(projects []*v1alpha1.Project) error {
 				continue
 			}
 			proj := findProjectForRelease(projects, rel)
-			if proj == nil {
-				errs = append(errs, references.NewMissingError("Release", rel.Name, "Project", rel.Spec.Project))
-			}
 			rel.Project = proj
 		}
 	}
