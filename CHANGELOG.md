@@ -1,3 +1,10 @@
+## [0.110.1](https://github.com/nestoca/joy/compare/v0.110.0...v0.110.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **PLT-7370:** remove validation against orphaned releases ([#326](https://github.com/nestoca/joy/issues/326)) ([c0cb115](https://github.com/nestoca/joy/commit/c0cb11553c24c5f1cf9b00b4c9d4422e8725b557))
+
 ## [0.110.0](https://github.com/nestoca/joy/compare/v0.109.0...v0.110.0) (2026-12-02)
 
 
