@@ -16,13 +16,14 @@ import (
 	"github.com/spf13/cobra"
 	sigsyaml "sigs.k8s.io/yaml"
 
+	"github.com/nestoca/survey/v2"
+
 	"github.com/nestoca/joy/api/v1alpha1"
 	"github.com/nestoca/joy/internal/environment"
 	"github.com/nestoca/joy/internal/k8s"
 	"github.com/nestoca/joy/internal/shell"
 	"github.com/nestoca/joy/internal/style"
 	"github.com/nestoca/joy/pkg/catalog"
-	"github.com/nestoca/survey/v2"
 )
 
 func NewClusterCmd() *cobra.Command {
