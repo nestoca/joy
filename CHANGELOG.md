@@ -1,3 +1,10 @@
+## [0.111.0](https://github.com/nestoca/joy/compare/v0.110.1...v0.111.0) (2026-12-07)
+
+
+### Features
+
+* **PLT-7776:** add overlay support ([e0a2ddf](https://github.com/nestoca/joy/commit/e0a2ddfc9dfeb99a16400bf077086224596e395e))
+
 ## [0.110.1](https://github.com/nestoca/joy/compare/v0.110.0...v0.110.1) (2026-12-04)
 
 
