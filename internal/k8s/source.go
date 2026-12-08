@@ -58,7 +58,7 @@ func (source HelmSource) Apply(ctx context.Context) error {
 	}
 	return sh.Execf(
 		ctx,
-		"helm upgrade --kube-context %s --create-namespace --namespace %s --install --wait --timeout 5m %s %s %s --values - %s",
+		"helm upgrade --kube-context %s --create-namespace --namespace %s --install --wait --timeout 10m %s %s %s --values - %s",
 		[]any{
 			source.KubeContext,
 			ns,

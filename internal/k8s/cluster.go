@@ -33,8 +33,14 @@ var (
 	withStdio = []shell.ExecOption{shell.WithStdin(os.Stdin), shell.WithStdout(os.Stdout), shell.WithStderr(os.Stderr)}
 )
 
+type Engine struct {
+	Start  string `json:"start"`
+	Delete string `json:"delete"`
+}
+
 type ClusterDefinition struct {
 	KubeContext       string                `json:"kubeContext"`
+	Engine            Engine                `json:"engine"`
 	DisableLocalSetup bool                  `json:"disableLocalSetup"`
 	IsJoyCluster      *bool                 `json:"isJoyCluster"`
 	SetupCommands     []SetupCommand        `json:"setupCommands"`
@@ -75,22 +81,22 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 	}
 
 	if cluster.Recreate {
-		fmt.Println("deleting orbstack cluster if present")
-		if err := sh.Execf(ctx, "orb delete k8s -f", nil); err != nil {
+		fmt.Println("deleting cluster if present")
+		if err := sh.Dir(cluster.Env.Dir).Execf(ctx, cluster.Engine.Delete, nil); err != nil {
 			return fmt.Errorf("failed to delete local cluster: %w", err)
 		}
 	}
 
-	fmt.Println("starting orbstack")
-	if err := sh.Execf(ctx, "orb start k8s", nil); err != nil {
+	fmt.Println("starting cluster")
+	if err := sh.Dir(cluster.Env.Dir).Execf(ctx, cluster.Engine.Start, nil); err != nil {
 		return fmt.Errorf("failed to start local cluster: %w", err)
 	}
 
 	if context, err := sh.ExecfStdout(ctx, "kubectl config current-context", nil); err != nil {
 		return fmt.Errorf("failed to get current kube-context: %w", err)
-	} else if string(context) != "orbstack" {
-		if err := sh.Execf(ctx, "kubectl config use-context orbstack", nil); err != nil {
-			return fmt.Errorf("failed to set kube-context to use orbstack: %w", err)
+	} else if string(context) != cluster.KubeContext {
+		if err := sh.Execf(ctx, "kubectl config use-context %s", []any{cluster.KubeContext}); err != nil {
+			return fmt.Errorf("failed to set kube-context to use %q: %w", cluster.KubeContext, err)
 		}
 	}
 
@@ -128,7 +134,7 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 		}
 	}
 
-	if err := ensureNamespace(ctx, "argocd", "orbstack"); err != nil {
+	if err := ensureNamespace(ctx, "argocd", cluster.KubeContext); err != nil {
 		return fmt.Errorf("failed to ensure argocd namespace: %w", err)
 	}
 
@@ -344,7 +350,6 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 		if err := <-e; err != nil {
 			return fmt.Errorf("failed to wait for releases to become ready: %w", err)
 		}
-
 	}
 
 	fmt.Println("cluster setup and operational")
