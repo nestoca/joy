@@ -62,6 +62,10 @@ func (shell Shell) Execf(ctx context.Context, format string, args []any, opts ..
 	return shell.Exec(ctx, []string{"bash", "-euo", "pipefail", "-c", fmt.Sprintf(format, args...)}, opts...)
 }
 
+func (shell Shell) ExecScript(ctx context.Context, script string, opts ...ExecOption) error {
+	return shell.Execf(ctx, "%s", []any{script}, opts...)
+}
+
 func (shell Shell) Exec(ctx context.Context, args []string, opts ...ExecOption) error {
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.Env = os.Environ()
