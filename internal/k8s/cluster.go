@@ -4,9 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -15,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"go.yaml.in/yaml/v3"
 	sigsyaml "sigs.k8s.io/yaml"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -33,8 +30,14 @@ var (
 	withStdio = []shell.ExecOption{shell.WithStdin(os.Stdin), shell.WithStdout(os.Stdout), shell.WithStderr(os.Stderr)}
 )
 
+type Engine struct {
+	Start  string `json:"start"`
+	Delete string `json:"delete"`
+}
+
 type ClusterDefinition struct {
 	KubeContext       string                `json:"kubeContext"`
+	Engine            Engine                `json:"engine"`
 	DisableLocalSetup bool                  `json:"disableLocalSetup"`
 	IsJoyCluster      *bool                 `json:"isJoyCluster"`
 	SetupCommands     []SetupCommand        `json:"setupCommands"`
@@ -70,27 +73,23 @@ func (cmd *SetupCommand) UnmarshalJSON(data []byte) error {
 }
 
 func Setup(ctx context.Context, cluster ClusterDefinition) error {
-	if err := configureKubelet(); err != nil {
-		return fmt.Errorf("failed to configure orbstack kubelet: %w", err)
-	}
-
 	if cluster.Recreate {
-		fmt.Println("deleting orbstack cluster if present")
-		if err := sh.Execf(ctx, "orb delete k8s -f", nil); err != nil {
+		fmt.Println("deleting cluster if present")
+		if err := sh.Dir(cluster.Env.Dir).ExecScript(ctx, cluster.Engine.Delete); err != nil {
 			return fmt.Errorf("failed to delete local cluster: %w", err)
 		}
 	}
 
-	fmt.Println("starting orbstack")
-	if err := sh.Execf(ctx, "orb start k8s", nil); err != nil {
+	fmt.Println("starting cluster")
+	if err := sh.Dir(cluster.Env.Dir).ExecScript(ctx, cluster.Engine.Start); err != nil {
 		return fmt.Errorf("failed to start local cluster: %w", err)
 	}
 
 	if context, err := sh.ExecfStdout(ctx, "kubectl config current-context", nil); err != nil {
 		return fmt.Errorf("failed to get current kube-context: %w", err)
-	} else if string(context) != "orbstack" {
-		if err := sh.Execf(ctx, "kubectl config use-context orbstack", nil); err != nil {
-			return fmt.Errorf("failed to set kube-context to use orbstack: %w", err)
+	} else if string(context) != cluster.KubeContext {
+		if err := sh.Execf(ctx, "kubectl config use-context %s", []any{cluster.KubeContext}); err != nil {
+			return fmt.Errorf("failed to set kube-context to use %q: %w", cluster.KubeContext, err)
 		}
 	}
 
@@ -114,7 +113,7 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 
 		msg := cmp.Or(cmd.Msg, "anonymous-setup")
 		run := func(ctx context.Context) error {
-			return sh.Dir(cluster.Env.File.Dir()).Execf(ctx, cmd.Value, nil, options...)
+			return sh.Dir(cluster.Env.File.Dir()).ExecScript(ctx, cmd.Value, options...)
 		}
 
 		if err := func() error {
@@ -128,7 +127,7 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 		}
 	}
 
-	if err := ensureNamespace(ctx, "argocd", "orbstack"); err != nil {
+	if err := ensureNamespace(ctx, "argocd", cluster.KubeContext); err != nil {
 		return fmt.Errorf("failed to ensure argocd namespace: %w", err)
 	}
 
@@ -196,6 +195,7 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 		Err     error
 		Elapsed time.Duration
 	}
+
 	results := make(chan Result, len(cluster.Sources))
 	var wg sync.WaitGroup
 
@@ -344,7 +344,6 @@ func Setup(ctx context.Context, cluster ClusterDefinition) error {
 		if err := <-e; err != nil {
 			return fmt.Errorf("failed to wait for releases to become ready: %w", err)
 		}
-
 	}
 
 	fmt.Println("cluster setup and operational")
@@ -406,45 +405,4 @@ func asClosedChan[T any](list []T) <-chan T {
 	}
 	close(c)
 	return c
-}
-
-func configureKubelet() error {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return fmt.Errorf("failed to get user home directory: %w", err)
-	}
-
-	kubeletConfigPath := filepath.Join(homeDir, ".orbstack/config/kubelet.conf")
-
-	data, err := os.ReadFile(kubeletConfigPath)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			if err := os.MkdirAll(filepath.Dir(kubeletConfigPath), 0o755); err != nil {
-				return fmt.Errorf("failed to create kubelet conf dir: %w", err)
-			}
-			if err := os.WriteFile(kubeletConfigPath, []byte("maxPods: 255"), 0o644); err != nil {
-				return fmt.Errorf("failed to configure orbstack kubelet: %w", err)
-			}
-			return nil
-		}
-		return fmt.Errorf("failed to read orbstack kubelet config: %w", err)
-	}
-
-	config := make(map[string]any)
-	if err := yaml.Unmarshal(data, &config); err != nil {
-		return fmt.Errorf("failed to umarshal kubelet conf: %w", err)
-	}
-
-	if maxPods, _ := config["maxPods"].(int); maxPods >= 255 {
-		return nil
-	}
-
-	config["maxPods"] = 255
-
-	data, err = yaml.Marshal(config)
-	if err != nil {
-		return fmt.Errorf("failed to marshal kubelet config: %w", err)
-	}
-
-	return os.WriteFile(kubeletConfigPath, data, 0o644)
 }

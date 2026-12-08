@@ -58,7 +58,7 @@ func (source HelmSource) Apply(ctx context.Context) error {
 	}
 	return sh.Execf(
 		ctx,
-		"helm upgrade --kube-context %s --create-namespace --namespace %s --install --wait --timeout 5m %s %s %s --values - %s",
+		"helm upgrade --kube-context %s --create-namespace --namespace %s --install --wait --timeout 10m %s %s %s --values - %s",
 		[]any{
 			source.KubeContext,
 			ns,
@@ -135,7 +135,7 @@ func (source KubectlSource) Apply(ctx context.Context) (err error) {
 			wg.Go(func() {
 				if err := sh.Execf(
 					ctx,
-					"kubectl --context %s rollout status -n %s --timeout 5m %s/%s",
+					"kubectl --context %s rollout status -n %s --timeout 10m %s/%s",
 					[]any{source.KubeContext, source.Namespace, strings.ToLower(workload.GetKind()), workload.GetName()},
 				); err != nil {
 					e <- fmt.Errorf("failed to wait for %s/%s to rollout: %w", workload.GetKind(), workload.GetName(), err)
