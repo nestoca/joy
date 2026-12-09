@@ -77,7 +77,12 @@ func (registry ClusterRegistry) WatchAuthForExpiration(ctx context.Context, name
 				}
 				expiresIn, err := strconv.Atoi(strings.TrimSpace(string(result)))
 				if err != nil {
-					return fmt.Errorf("failed to parse exiresIn: %w", err)
+					fmt.Fprintf(os.Stderr, "reinitiating %q registry auth since could not fetch expiresIn: %v\n", name, err)
+					if err := registry.Auth(ctx, name, kubecontext); err != nil {
+						return err
+					}
+					timer.Reset(errBackoffDuration)
+					return nil
 				}
 				fmt.Fprintf(os.Stderr, "%s: authentication expires in %s\n", name, seconds(expiresIn))
 				if expiresIn := seconds(expiresIn); expiresIn > refreshWindow {
