@@ -79,7 +79,9 @@ func (registry ClusterRegistry) WatchAuthForExpiration(ctx context.Context, name
 				if err != nil {
 					return fmt.Errorf("failed to parse exiresIn: %w", err)
 				}
+				fmt.Fprintf(os.Stderr, "%s: authentication expires in %s\n", name, seconds(expiresIn))
 				if expiresIn := seconds(expiresIn); expiresIn > refreshWindow {
+					fmt.Fprintf(os.Stderr, "%s: requeuing in %s\n", name, expiresIn-refreshWindow)
 					timer.Reset(expiresIn - refreshWindow)
 					return nil
 				}
@@ -89,7 +91,7 @@ func (registry ClusterRegistry) WatchAuthForExpiration(ctx context.Context, name
 				timer.Reset(0)
 				return nil
 			}(); err != nil {
-				fmt.Fprintf(os.Stderr, "registry %q: %v", name, err)
+				fmt.Fprintf(os.Stderr, "registry %q: %v\n", name, err)
 				timer.Reset(errBackoffDuration)
 			}
 		}
