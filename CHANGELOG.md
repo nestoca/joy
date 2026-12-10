@@ -1,3 +1,13 @@
+## [0.112.0](https://github.com/nestoca/joy/compare/v0.111.0...v0.112.0) (2026-12-10)
+
+
+### Features
+
+* **PLT-7748:** add more logging to cluster auth ([29a3de8](https://github.com/nestoca/joy/commit/29a3de831d1e6e44a5ba11e2b71f7306f11228f8))
+* **PLT-7748:** retry registry auth immediately if expiresIn not fetchable ([3c43497](https://github.com/nestoca/joy/commit/3c434979e99b9f684a9ddc89f41ff1954918acb9))
+* **PLT-7824:** add cluster delete command ([239ed36](https://github.com/nestoca/joy/commit/239ed36acc2a2820abd39cd0aee25667a24838a5))
+* **PLT-7824:** support defining cluster engine ([3041c62](https://github.com/nestoca/joy/commit/3041c62fbe0f96d4315410ef04bec4b260c81fa5))
+
 ## [0.111.0](https://github.com/nestoca/joy/compare/v0.110.1...v0.111.0) (2026-12-07)
 
 
