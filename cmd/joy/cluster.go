@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -77,6 +76,10 @@ func NewClusterCmd() *cobra.Command {
 				return fmt.Errorf("failed to parse cluster definition: %w", err)
 			}
 
+			if cluster.KubeContext == "" {
+				return fmt.Errorf("kubecontext must be defined")
+			}
+
 			for _, source := range cluster.Sources {
 				if source.Kubectl != nil {
 					if path := source.Kubectl.Path; path != "" && !strings.HasPrefix(path, "https://") && !strings.HasPrefix(path, "oci://") && !filepath.IsAbs(path) {
@@ -93,7 +96,6 @@ func NewClusterCmd() *cobra.Command {
 			cluster.Env = env
 			cluster.Cat = cat
 			cluster.Cat.WithEnvironments([]string{env.Name})
-			cluster.KubeContext = cmp.Or(cluster.KubeContext, "orbstack")
 
 			return nil
 		},
@@ -105,6 +107,7 @@ func NewClusterCmd() *cobra.Command {
 	cmd.AddCommand(NewClusterDeployCommand(&cluster))
 	cmd.AddCommand(NewClusterAuthCommand(&cluster))
 	cmd.AddCommand(NewClusterDebugCommand(&cluster))
+	cmd.AddCommand(NewClusterDeleteCommand(&cluster))
 
 	return cmd
 }
@@ -136,6 +139,21 @@ func NewClusterSetupCommand(cluster *k8s.ClusterDefinition) *cobra.Command {
 	cmd.Flags().BoolVar(&deploy, "deploy", false, "deploy environment resources")
 
 	return cmd
+}
+
+func NewClusterDeleteCommand(cluster *k8s.ClusterDefinition) *cobra.Command {
+	return &cobra.Command{
+		Use:  "delete",
+		Args: cobra.ExactArgs(0),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if cluster.DisableLocalSetup {
+				return fmt.Errorf("cannot delete cluster locally: local setup is disabled")
+			}
+			return shell.Default.
+				Dir(cluster.Env.Dir).
+				ExecScript(cmd.Context(), cluster.Engine.Delete, shell.WithStdio())
+		},
+	}
 }
 
 func NewClusterAuthCommand(cluster *k8s.ClusterDefinition) *cobra.Command {

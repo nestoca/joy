@@ -37,6 +37,13 @@ var (
 			c.Env = environ
 		}
 	}
+	WithStdio = func() ExecOption {
+		return func(c *exec.Cmd) {
+			c.Stdout = os.Stdout
+			c.Stderr = os.Stderr
+			c.Stdin = os.Stdin
+		}
+	}
 )
 
 type Shell struct {
