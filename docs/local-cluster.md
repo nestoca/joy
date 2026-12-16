@@ -135,7 +135,17 @@ kubectl --context k3d-local delete job <old-failed-job-name> -n default
 
 ### Pods show `ImagePullBackOff` with a 401 after a restart
 
-After a restart, pods that pull from `northamerica-northeast1-docker.pkg.dev/nesto-ci-78a3f2e6` fail with a 401. Running `gcloud auth login` and then `joy alpha cluster auth -e local` did not refresh the `gar-images` secrets in the `default` and `platform` namespaces. We have not found the fix for this yet, so treat it as open.
+After a restart, pods that pull from `northamerica-northeast1-docker.pkg.dev/nesto-ci-78a3f2e6` fail with a 401 from the registry. Running `gcloud auth login` and then `joy alpha cluster auth -e local` does not fix it, because that does not refresh the `gar-images` pull secrets in the `default` and `platform` namespaces.
+
+What fixed it: delete the cluster, set it up again, then deploy. The setup rebuilds the `gar-images` pull secrets, and after the deploy no pod failed to pull.
+
+```sh
+joy alpha cluster delete -e local
+joy alpha cluster -e local setup --recreate --deploy
+joy alpha cluster -e local deploy
+```
+
+The delete wipes every workload in the local cluster, as described in [The setup refuses because the cluster exists](#the-setup-refuses-because-the-cluster-exists).
 
 ### Pods crash with `OOMKilled`
 
