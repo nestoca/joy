@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"text/template"
+	"unicode"
 
 	"github.com/Masterminds/sprig/v3"
 	"golang.org/x/mod/semver"
@@ -256,6 +257,9 @@ func injectPullRequestLinks(repo string, text string) (string, error) {
 	matches := pullRequestReferenceRegex.FindAllStringSubmatchIndex(text, -1)
 	for i := len(matches) - 1; i >= 0; i-- {
 		match := matches[i]
+		if isInURL(text, match[4]-1) {
+			continue
+		}
 		prefix := text[match[2]:match[3]]
 		prNumber := text[match[4]:match[5]]
 		replacement := fmt.Sprintf("[#%s](https://github.com/%s/pull/%s)", prNumber, repo, prNumber)
@@ -263,4 +267,11 @@ func injectPullRequestLinks(repo string, text string) (string, error) {
 	}
 
 	return text, nil
+}
+
+// isInURL reports whether the "#" at hashIndex belongs to a URL, like the fragment of "https://host/path:#12",
+// by looking for a scheme in the whitespace-delimited word it is part of.
+func isInURL(text string, hashIndex int) bool {
+	wordStart := strings.LastIndexFunc(text[:hashIndex], unicode.IsSpace) + 1
+	return strings.Contains(text[wordStart:hashIndex], "://")
 }

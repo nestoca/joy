@@ -97,8 +97,10 @@ func TestInjectPullRequestLinks(t *testing.T) {
 		{
 			name:     "url fragments and entities",
 			template: template,
-			text:     "https://example.com/page#12 https://example.com/#13 (https://example.com/a#14) &#15; foo#16",
-			expected: "https://example.com/page#12 https://example.com/#13 (https://example.com/a#14) &#15; foo#16",
+			text: "https://example.com/page#12 https://example.com/#13 (https://example.com/a#14) &#15; foo#16 " +
+				"https://example.com/path:#17 https://example.com/a(#18) https://example.com/a,#19;#20",
+			expected: "https://example.com/page#12 https://example.com/#13 (https://example.com/a#14) &#15; foo#16 " +
+				"https://example.com/path:#17 https://example.com/a(#18) https://example.com/a,#19;#20",
 		},
 		{
 			name:     "pr number at line start after other lines",
