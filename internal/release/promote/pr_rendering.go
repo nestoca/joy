@@ -270,8 +270,11 @@ func injectPullRequestLinks(repo string, text string) (string, error) {
 }
 
 // isInURL reports whether the "#" at hashIndex belongs to a URL, like the fragment of "https://host/path:#12",
-// by looking for a scheme in the whitespace-delimited word it is part of.
+// by looking for a scheme in the word it is part of. A word ends at whitespace, and at the ")" or ">" closing a
+// Markdown link "[docs](https://host)" or an autolink "<https://host>", so "[docs](https://host),#12" still links.
 func isInURL(text string, hashIndex int) bool {
-	wordStart := strings.LastIndexFunc(text[:hashIndex], unicode.IsSpace) + 1
+	wordStart := strings.LastIndexFunc(text[:hashIndex], func(r rune) bool {
+		return unicode.IsSpace(r) || r == ')' || r == '>'
+	}) + 1
 	return strings.Contains(text[wordStart:hashIndex], "://")
 }

@@ -103,6 +103,13 @@ func TestInjectPullRequestLinks(t *testing.T) {
 				"https://example.com/path:#17 https://example.com/a(#18) https://example.com/a,#19;#20",
 		},
 		{
+			name:     "pr numbers after markdown links and autolinks",
+			template: template,
+			text:     "[docs](https://example.com),#12 <https://example.com>,#13",
+			expected: "[docs](https://example.com),[#12](https://github.com/acme/project/pull/12) " +
+				"<https://example.com>,[#13](https://github.com/acme/project/pull/13)",
+		},
+		{
 			name:     "pr number at line start after other lines",
 			template: template,
 			text:     "text\n#123 text",
