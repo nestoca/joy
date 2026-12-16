@@ -29,7 +29,7 @@ Trust the Nesto tap once, then install the tools the setup calls:
 
 ```sh
 brew trust nestoca/public
-brew install joy k3d helm yq kubeseal
+brew install joy k3d helm yq kubeseal kubernetes-cli
 ```
 
 The setup also runs `sdm logout`. The StrongDM app ships its CLI inside the app bundle, so the setup needs it on your PATH. See [The `sdm` command is not found](#the-sdm-command-is-not-found).
@@ -156,3 +156,5 @@ To confirm the last termination reason for a pod, run:
 ```sh
 kubectl --context k3d-local describe pod <pod-name>
 ```
+
+For a pod outside the `default` namespace, add `-n <namespace>`, for example `-n argocd` for the argocd application controller.
