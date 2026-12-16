@@ -1,6 +1,6 @@
 # Run Nesto services on the local cluster
 
-This page covers setting up the local k3d cluster that `joy` manages, and fixing the problems we hit while setting it up. It replaces the older OrbStack-based setup.
+This page covers setting up the local k3d cluster that `joy` manages, and fixing the problems we hit along the way. It replaces the older OrbStack-based setup.
 
 Last verified: 2026-12-15, on an Apple silicon Mac with joy v0.112.0, k3d v5.9.0 and k3s v1.36.4.
 
@@ -8,9 +8,20 @@ Last verified: 2026-12-15, on an Apple silicon Mac with joy v0.112.0, k3d v5.9.0
 
 You need:
 
+- A Mac with 32 GB of memory or more. The cluster needs 24 GiB of it for OrbStack, as described below.
 - OrbStack, running. Check with `orbctl status`, and start it with `orbctl start` if it is stopped.
 - Homebrew, plus the `gcloud` and 1Password (`op`) sign-ins. The setup reads secrets from 1Password.
 - Access to the `nestoca` GitHub org, for the joy and catalog repositories.
+
+## Set OrbStack's memory
+
+The whole OrbStack VM has to hold the cluster. At 16 GiB, several pods got OOMKilled. Raise the VM to 24 GiB, then restart it:
+
+```sh
+orbctl config set memory_mib 24576
+orbctl stop
+orbctl start
+```
 
 ## Install the tools
 
@@ -21,14 +32,7 @@ brew trust nestoca/public
 brew install joy k3d helm yq kubeseal
 ```
 
-The setup also runs `sdm logout`, and the StrongDM app ships its CLI inside the app bundle. Link it so it is on your PATH:
-
-```sh
-mkdir -p ~/bin
-ln -sf /Applications/sdm.app/Contents/Resources/sdm.darwin ~/bin/sdm
-```
-
-Put `~/bin` on your PATH before you run the setup.
+The setup also runs `sdm logout`. The StrongDM app ships its CLI inside the app bundle, so the setup needs it on your PATH. See [The `sdm` command is not found](#the-sdm-command-is-not-found).
 
 ## Create the cluster
 
@@ -38,13 +42,15 @@ The cluster command lives under `alpha`. Use the `alpha` spelling exactly:
 joy alpha cluster -e local setup --recreate --deploy
 ```
 
-The setup creates a k3d cluster named `local`, which gives the context `k3d-local`. It then installs about 21 dependency charts and applies the releases from the local catalog at `~/.joy`. The run takes a long time. Give it about 8 CPUs and 16 GiB of memory.
+The setup creates a k3d cluster named `local`, which gives the context `k3d-local`. It then installs about 21 dependency charts, along with `m2m-tokens` and `tenants`. The run takes a long time. Give it about 8 CPUs and 16 GiB of memory.
 
-After the first install, apply catalog changes with:
+The setup does not deploy every service. To deploy the rest, run:
 
 ```sh
 joy alpha cluster -e local deploy
 ```
+
+The full deploy gave 129 pods: 126 Running and 1 Completed. Run it again after you change anything in the catalog at `~/.joy`.
 
 ## Check the cluster
 
@@ -52,13 +58,41 @@ joy alpha cluster -e local deploy
 kubectl --context k3d-local get pods -A
 ```
 
-Look for pods that are not `Running` or `Completed`. The last full check after setup showed most pods Running, with a handful crashing.
+Look for pods that are not `Running` or `Completed`.
 
 ## Problems we hit, and the fixes
 
 ### The `sdm` command is not found
 
-The setup stops at `sdm logout`. Link the binary as shown above and run the setup again.
+The setup stops at `sdm logout` with `sdm: command not found`. The `/usr/local/bin/sdm` link is missing. Use one of these fixes:
+
+Run the StrongDM post-install step once, which links the CLI:
+
+```sh
+sudo /Applications/SDM.app/Contents/Resources/sdm.darwin system desktop post-install
+```
+
+Or link the binary onto your PATH yourself:
+
+```sh
+mkdir -p ~/bin
+ln -sf /Applications/SDM.app/Contents/Resources/sdm.darwin ~/bin/sdm
+```
+
+Then put `~/bin` on your PATH before you run the setup.
+
+A failed setup leaves a half-built cluster behind. Delete it before you run the setup again, as described in [The setup refuses because the cluster exists](#the-setup-refuses-because-the-cluster-exists).
+
+### The setup refuses because the cluster exists
+
+`joy alpha cluster -e local setup` refuses to run when a cluster named `local` already exists. Delete the cluster, then run the setup again:
+
+```sh
+joy alpha cluster delete -e local
+joy alpha cluster -e local setup --recreate --deploy
+```
+
+This is destructive. The delete wipes every workload in the local cluster, so you start from nothing.
 
 ### `helm` or `yq` is missing
 
@@ -88,34 +122,27 @@ For a key file that ends with a newline, add `--no-prompt`. Without it, the comm
 
 Sealed values are local state until they are committed to the catalog. A catalog update or a fresh setup can overwrite the local edit, so re-seal the value after either.
 
-### The authorization seeder job shows `Error`
+### The authorization seeder shows `Error`
 
-The seeder runs as a job. Old failed jobs stay in the cluster after a newer run completes. Check that the newest job is `Complete`, then delete the old failed job:
+The seeder runs as a job on a schedule. A seeder cron job that starts during boot can show `Error` pods. The next run completes, so wait for it before you act.
+
+Old failed jobs stay in the cluster after a newer run completes. Check that the newest job is `Complete`, then delete the old failed job:
 
 ```sh
 kubectl --context k3d-local get jobs -A | grep seeder
 kubectl --context k3d-local delete job <old-failed-job-name> -n default
 ```
 
-### A CronJob pod shows `ErrImagePull`
+### Pods show `ImagePullBackOff` with a 401 after a restart
 
-A scheduled job pod can fail to pull its image. We have not confirmed the cause. One candidate is the Google Artifact Registry sign-in, which needs a fresh token. Check that `gcloud` is signed in, then re-run the deploy and see whether the next scheduled run pulls the image.
+After a restart, pods that pull from `northamerica-northeast1-docker.pkg.dev/nesto-ci-78a3f2e6` fail with a 401. Running `gcloud auth login` and then `joy alpha cluster auth -e local` did not refresh the `gar-images` secrets in the `default` and `platform` namespaces. We have not found the fix for this yet, so treat it as open.
 
 ### Pods crash with `OOMKilled`
 
-Six pods were in `CrashLoopBackOff` when this page was last verified. Each one's last termination was `OOMKilled` (exit code 137), and each died seconds after it started:
+Six pods were in `CrashLoopBackOff` with `OOMKilled` as their last termination (exit code 137). Each one died seconds after it started. The cause is that the whole OrbStack VM runs out of memory. Raising the VM to 24 GiB fixed it. See [Set OrbStack's memory](#set-orbstacks-memory).
 
-- `argo-cd-argocd-application-controller-0` (namespace `argocd`)
-- `authz-sync-debezium-debezium-server`
-- `clamav-api`
-- `eventoutbox-debezium-debezium-server`
-- `kafka-connect-dev`
-- `maestro-graphs-api`
-
-The releases we checked set no memory limit, and the node reported no memory pressure. The cause is not confirmed. The likely candidate is the memory available to the Docker VM under OrbStack, which we have not measured. Confirm the last termination reason with:
+To confirm the last termination reason for a pod, run:
 
 ```sh
 kubectl --context k3d-local describe pod <pod-name>
 ```
-
-Do not treat this as fixed. The pods keep restarting until the memory question is answered.
