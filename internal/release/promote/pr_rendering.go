@@ -245,7 +245,11 @@ func renderMessage(messageTemplate string, info *PromotionInfo) (string, error) 
 	return message.String(), nil
 }
 
-var pullRequestReferenceRegex = regexp.MustCompile(`(?m)(^|\s)#(\d+)\b`)
+// pullRequestReferenceRegex matches #N at the start of a line, or after whitespace or an opening parenthesis or
+// separator, like squash merge titles "fix: something (#123)". It leaves alone references that are already links
+// "[#123](...)", that name another repository "owner/repo#123", URL fragments "https://host/path#123", and
+// entities "&#123;". RE2 has no lookbehind, so the preceding character is captured and kept.
+var pullRequestReferenceRegex = regexp.MustCompile(`(?m)(^|[\s(,;:])#(\d+)\b`)
 
 func injectPullRequestLinks(repo string, text string) (string, error) {
 	// Iterate over the matches in reverse order, to prevent replacement from offsetting indexes
