@@ -50,7 +50,7 @@ The setup does not deploy every service. To deploy the rest, run:
 joy alpha cluster -e local deploy
 ```
 
-The full deploy gave 129 pods: 126 Running and 1 Completed. Run it again after you change anything in the catalog at `~/.joy`.
+The full deploy gave 129 pods: 126 Running, 1 Completed and 2 in Error. The 2 Error pods belong to a seeder cron run that started during boot, and the next run completes. Run the deploy again after you change anything in the catalog at `~/.joy`.
 
 ## Check the cluster
 
