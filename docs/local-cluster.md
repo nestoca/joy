@@ -55,18 +55,22 @@ joy setup
 The cluster command lives under `alpha`. Use the `alpha` spelling exactly:
 
 ```sh
-joy alpha cluster -e local setup --recreate --deploy
+joy alpha cluster -e local setup --deploy
 ```
 
-The setup creates a k3d cluster named `local`, which gives the context `k3d-local`. It then installs about 21 dependency charts, along with `m2m-tokens` and `tenants`. The run takes a long time. Give it about 8 CPUs and 16 GiB of memory.
+Add `--recreate` only when a `local` cluster already exists. It deletes that cluster and every workload in it before it builds a new one.
 
-The setup does not deploy every service. To deploy the rest, run:
+Give OrbStack at least 8 CPUs with `orbctl config set cpu 8`.
+
+The setup creates a k3d cluster named `local`, which gives the context `k3d-local`. It then installs 21 dependencies (17 Helm charts and 4 manifests), along with `m2m-tokens` and `tenants`. This takes a long time.
+
+With `--deploy` the setup also applies every release. It then keeps running to refresh the registry login, so stop it with Ctrl-C once the pods are up. To apply the releases again, or after you change anything in the catalog at `~/.joy`, run:
 
 ```sh
 joy alpha cluster -e local deploy
 ```
 
-The full deploy gave 129 pods: 126 Running, 1 Completed and 2 in Error. The 2 Error pods belong to a seeder cron run that started during boot, and the next run completes. Run the deploy again after you change anything in the catalog at `~/.joy`.
+The full deploy gave 129 pods: 126 Running, 1 Completed and 2 in Error. The Error pods are explained in [The authorization seeder shows `Error`](#the-authorization-seeder-shows-error).
 
 ## Check the cluster
 
@@ -97,26 +101,37 @@ ln -sf /Applications/SDM.app/Contents/Resources/sdm.darwin ~/bin/sdm
 
 Then put `~/bin` on your PATH before you run the setup.
 
-A failed setup leaves a half-built cluster behind. Delete it before you run the setup again, as described in [The setup refuses because the cluster exists](#the-setup-refuses-because-the-cluster-exists).
+A failed setup leaves a half-built cluster behind. Run the setup again with `--recreate`, as described in [The setup says it failed to start the cluster](#the-setup-says-it-failed-to-start-the-cluster).
 
-### The setup refuses because the cluster exists
+### The setup says it failed to start the cluster
 
-`joy alpha cluster -e local setup` refuses to run when a cluster named `local` already exists. Delete the cluster, then run the setup again:
+Joy prints `failed to start local cluster` when a cluster named `local` already exists and you ran the setup without `--recreate`. Add the flag to delete it and start again:
 
 ```sh
-joy alpha cluster delete -e local
 joy alpha cluster -e local setup --recreate --deploy
 ```
 
-This is destructive. The delete wipes every workload in the local cluster, so you start from nothing.
+This is destructive. It wipes every workload in the local cluster, so you start from nothing. To also reset the cached images, run `docker volume rm k3d-local-containerd` after the delete.
 
-### `helm` or `yq` is missing
+### The setup hangs before any chart installs
 
-The setup fails on the first chart install with `helm: command not found`. Install both with Homebrew, then run the setup again.
+A missing `yq` makes the setup hang without any output. Install it with `brew install yq`, then run the setup again.
 
-### The setup stalls partway through the releases
+### The setup fails when it installs a source
 
-A release that never becomes ready stops the run without an error. List the pods that are not Running. Fix the failing pod, then run `joy alpha cluster -e local deploy` to finish.
+A missing `helm` fails the setup with `helm: command not found`. Install it with `brew install helm`, then run the setup again.
+
+### The setup stalls partway through
+
+The setup waits quietly in two places. One is the volume steps, which wait for a volume to become `Available`. The other is watch mode, once `--deploy` has finished.
+
+A Helm source that never becomes ready fails after 10 minutes, and a required project fails after about 3 minutes. List the pods that are not running:
+
+```sh
+kubectl --context k3d-local get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
+```
+
+Fix the failing pod, then run `joy alpha cluster -e local deploy` to finish.
 
 ### Secrets in a release
 
