@@ -1,6 +1,6 @@
 # Run Nesto services on the local cluster
 
-This page covers setting up the local k3d cluster that `joy` manages, and fixing the problems we hit along the way. It replaces the older OrbStack-based setup.
+This page covers setting up the local k3d cluster that `joy` manages, and fixing the problems we hit along the way. It replaces the Kubernetes cluster that OrbStack used to provide.
 
 Last verified: 2026-12-15, on an Apple silicon Mac with joy v0.112.0, k3d v5.9.0 and k3s v1.36.4.
 
@@ -11,6 +11,7 @@ You need:
 - A Mac with 32 GB of memory or more. The cluster needs 24 GiB of it for OrbStack, as described below.
 - OrbStack, running. Check with `orbctl status`, and start it with `orbctl start` if it is stopped.
 - Homebrew, plus the `gcloud` and 1Password (`op`) sign-ins. The setup reads secrets from 1Password.
+- The StrongDM desktop app, installed and signed in.
 - Access to the `nestoca` GitHub org, for the joy and catalog repositories.
 
 ## Set OrbStack's memory
@@ -25,14 +26,29 @@ orbctl start
 
 ## Install the tools
 
-Trust the Nesto tap once, then install the tools the setup calls:
+Add the Nesto tap, then trust it. `brew trust` needs a recent Homebrew, so run `brew update` first.
 
 ```sh
+brew tap nestoca/public
 brew trust nestoca/public
-brew install joy k3d helm yq kubeseal kubernetes-cli
 ```
 
-The setup also runs `sdm logout`. The StrongDM app ships its CLI inside the app bundle, so the setup needs it on your PATH. See [The `sdm` command is not found](#the-sdm-command-is-not-found).
+Install the tools the setup calls:
+
+```sh
+brew install joy k3d helm yq kubeseal kubernetes-cli gh jq ossp-uuid
+brew install --cask 1password-cli gcloud-cli
+```
+
+OrbStack provides `docker`.
+
+The setup also runs `sdm logout`, which drops your other StrongDM connections. It also switches your current kube context. The StrongDM app ships its CLI inside the app bundle, so the setup needs it on your PATH. See [The `sdm` command is not found](#the-sdm-command-is-not-found).
+
+Then clone the catalog into `~/.joy`:
+
+```sh
+joy setup
+```
 
 ## Create the cluster
 
