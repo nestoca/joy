@@ -99,7 +99,11 @@ mkdir -p ~/bin
 ln -sf /Applications/SDM.app/Contents/Resources/sdm.darwin ~/bin/sdm
 ```
 
-Then put `~/bin` on your PATH before you run the setup.
+Then add this line to `~/.zshrc` and open a new terminal:
+
+```sh
+export PATH="$HOME/bin:$PATH"
+```
 
 A failed setup leaves a half-built cluster behind. Run the setup again with `--recreate`, as described in [The setup says it failed to start the cluster](#the-setup-says-it-failed-to-start-the-cluster).
 
@@ -135,7 +139,7 @@ Fix the failing pod, then run `joy alpha cluster -e local deploy` to finish.
 
 ### Secrets in a release
 
-Put secrets in a release as sealed ciphertext, not as a Kubernetes secret reference. The `generic` chart treats an env value written as `{secret: ...}` as sealed data. A plain reference such as `{secret: some-secret/some-key}` is written into a SealedSecret, and the sealed-secrets controller rejects it:
+Put secrets in a release as sealed ciphertext, not as a Kubernetes secret reference. With the `generic` chart, an env value written as `{secret: ...}` is treated as sealed data. A plain reference such as `{secret: some-secret/some-key}` is written into a SealedSecret, and the sealed-secrets controller rejects it:
 
 ```text
 illegal base64 data at input byte 10
@@ -144,24 +148,26 @@ illegal base64 data at input byte 10
 Seal the value with the local certificate:
 
 ```sh
-joy sealed-secret seal -e local
+op read 'op://<vault>/<item>/<field>' | joy sealed-secret seal -e local --no-prompt | pbcopy
 ```
 
-Pipe the value in on stdin, so it never appears on the command line. Paste the ciphertext into the release's env block as `{secret: <ciphertext>}`.
+Pipe the value in on stdin, so it never appears on the command line. Do not use `echo`, since that puts the value in your shell history.
 
-For a key file that ends with a newline, add `--no-prompt`. Without it, the command asks whether to trim trailing space, and that prompt needs a terminal. The flag keeps the bytes unchanged.
+Paste the ciphertext into the release's env block as `{secret: <ciphertext>}`.
 
-Sealed values are local state until they are committed to the catalog. A catalog update or a fresh setup can overwrite the local edit, so re-seal the value after either.
+Without `--no-prompt`, the command asks whether to trim trailing whitespace, and it opens a terminal to ask. The flag keeps the bytes unchanged.
+
+Joy refuses to run other commands while the catalog has uncommitted changes and says `uncommitted catalog changes detected`. Commit or discard your edit first.
 
 ### The authorization seeder shows `Error`
 
-The seeder runs as a job on a schedule. A seeder cron job that starts during boot can show `Error` pods. The next run completes, so wait for it before you act.
+The seeder runs as a job on a schedule. A run that starts during boot can leave 2 `Error` pods. The next run completes, so wait for it before you act.
 
 Old failed jobs stay in the cluster after a newer run completes. Check that the newest job is `Complete`, then delete the old failed job:
 
 ```sh
 kubectl --context k3d-local get jobs -A | grep seeder
-kubectl --context k3d-local delete job <old-failed-job-name> -n default
+kubectl --context k3d-local delete job <old-failed-job-name> -n <namespace>
 ```
 
 ### Pods show `ImagePullBackOff` with a 401 after a restart
@@ -185,7 +191,7 @@ Six pods were in `CrashLoopBackOff` with `OOMKilled` as their last termination (
 To confirm the last termination reason for a pod, run:
 
 ```sh
-kubectl --context k3d-local describe pod <pod-name>
+kubectl --context k3d-local describe pod <pod-name> -n <namespace>
 ```
 
-For a pod outside the `default` namespace, add `-n <namespace>`, for example `-n argocd` for the argocd application controller.
+Get the namespace from the output of `kubectl --context k3d-local get pods -A`.
