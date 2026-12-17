@@ -172,17 +172,21 @@ kubectl --context k3d-local delete job <old-failed-job-name> -n <namespace>
 
 ### Pods show `ImagePullBackOff` with a 401 after a restart
 
-After a restart, pods that pull from `northamerica-northeast1-docker.pkg.dev/nesto-ci-78a3f2e6` fail with a 401 from the registry. Running `gcloud auth login` and then `joy alpha cluster auth -e local` does not fix it, because that does not refresh the `gar-images` pull secrets in the `default` and `platform` namespaces.
+Pods that pull from `northamerica-northeast1-docker.pkg.dev/nesto-ci-78a3f2e6` fail with a 401 from the registry once the `gar-images` pull secret expires. The token in it lasts about an hour.
 
-What fixed it: delete the cluster, set it up again, then deploy. The setup rebuilds the `gar-images` pull secrets, and after the deploy no pod failed to pull.
+Refresh the secret, then delete the failing pods so they pull again:
 
 ```sh
-joy alpha cluster delete -e local
-joy alpha cluster -e local setup --recreate --deploy
-joy alpha cluster -e local deploy
+gcloud auth login
+joy alpha cluster -e local auth
+kubectl --context k3d-local delete pod <pod-name> -n <namespace>
 ```
 
-The delete wipes every workload in the local cluster, as described in [The setup refuses because the cluster exists](#the-setup-refuses-because-the-cluster-exists).
+Skip `gcloud auth login` if you are still signed in. Kubernetes backs off for up to 5 minutes between pulls, which is why you delete the pods.
+
+To keep the secret fresh, leave `joy alpha cluster -e local auth --watch` running in a spare terminal. `deploy --watch` does the same.
+
+Delete and recreate the cluster only if this does not work, as described in [The setup says it failed to start the cluster](#the-setup-says-it-failed-to-start-the-cluster).
 
 ### Pods crash with `OOMKilled`
 
