@@ -372,6 +372,7 @@ func NewClusterDebugCommand(cluster *k8s.ClusterDefinition) *cobra.Command {
 	cmd.Flags().BoolVar(&params.Debug, "debug", false, "start a headless session with dlv")
 	cmd.Flags().StringVar(&params.Target, "target", "", "target workload to steal traffic from")
 	cmd.Flags().Int32Var(&params.Port, "port", 0, "container port number to debug against")
+	cmd.Flags().StringVar(&params.MirrordOverrides, "mirrord-overrides", "", "mirrord config file to override defaults")
 
 	return cmd
 }

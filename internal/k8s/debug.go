@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 
+	"dario.cat/mergo"
 	"github.com/davidmdm/x/xcontext"
 	"github.com/nestoca/survey/v2"
 	appsv1 "k8s.io/api/apps/v1"
@@ -30,13 +31,14 @@ import (
 )
 
 type DebugTargetParams struct {
-	Cluster     *ClusterDefinition
-	ReleaseName string
-	PkgPath     string
-	Subcommand  []string
-	Target      string
-	Port        int32
-	Debug       bool
+	Cluster          *ClusterDefinition
+	ReleaseName      string
+	PkgPath          string
+	Subcommand       []string
+	Target           string
+	Port             int32
+	Debug            bool
+	MirrordOverrides string
 }
 
 func DebugTarget(ctx context.Context, params DebugTargetParams) error {
@@ -240,6 +242,36 @@ func DebugTarget(ctx context.Context, params DebugTargetParams) error {
 		return []string{"go", "run", params.PkgPath}
 	}()
 
+	mirrordConfig := map[string]any{
+		"feature": map[string]any{
+			"fs": map[string]any{
+				"mode":       "write",
+				"read_write": "^/etc/",
+			},
+			"network": map[string]any{
+				"incoming": map[string]any{
+					"mode":        "steal",
+					"ports":       []any{containerPort},
+					"http_filter": map[string]any{"header_filter": "^User-Agent: (?!kube-probe)"},
+				},
+			},
+		},
+	}
+
+	if file := params.MirrordOverrides; file != "" {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return fmt.Errorf("failed to read mirrord overrides: %w", err)
+		}
+		var overrides map[string]any
+		if err := yaml.Unmarshal(data, &overrides); err != nil {
+			return fmt.Errorf("failed to unmarshal mirrord overrides: %w", err)
+		}
+		if err := mergo.MergeWithOverwrite(&mirrordConfig, overrides); err != nil {
+			return fmt.Errorf("failed to merge mirrord config with overrides: %w", err)
+		}
+	}
+
 	for {
 		fmt.Fprintf(os.Stderr, "launching debug session against %q on port %d.\n\n", target, containerPort)
 		if err := shell.Default.Exec(
@@ -248,20 +280,7 @@ func DebugTarget(ctx context.Context, params DebugTargetParams) error {
 			shell.WithStdout(os.Stdout),
 			shell.WithStderr(os.Stderr),
 			shell.WithEnv("MIRRORD_PROGRESS_MODE=off"),
-			shell.WithStdin(strings.NewReader(fmt.Sprintf(`{
-					"feature": {
-						"network": {
-              "incoming": {
-                "mode": "steal",
-                "ports": [%d],
-                "http_filter": {
-									"header_filter": "^User-Agent: (?!kube-probe)"
-								}
-              }
-            }
-          }
-				}`, containerPort,
-			)))); err != nil {
+			shell.WithStdin(internal.ToJSONReader(mirrordConfig))); err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
 				return nil
 			}
