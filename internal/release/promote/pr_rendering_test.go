@@ -68,6 +68,53 @@ func TestInjectPullRequestLinks(t *testing.T) {
 			text:     "text#123 text1#123 #123text",
 			expected: "text#123 text1#123 #123text",
 		},
+		{
+			name:     "squash merge pr number in parentheses",
+			template: template,
+			text:     "chore(deps): update module golang.org/x/net to v0.64.0 [security] (#110)",
+			expected: "chore(deps): update module golang.org/x/net to v0.64.0 [security] ([#110](https://github.com/acme/project/pull/110))",
+		},
+		{
+			name:     "pr numbers after separators",
+			template: template,
+			text:     "fixes (#1,#2;#3, #4) see:#5",
+			expected: "fixes ([#1](https://github.com/acme/project/pull/1),[#2](https://github.com/acme/project/pull/2);" +
+				"[#3](https://github.com/acme/project/pull/3), [#4](https://github.com/acme/project/pull/4)) " +
+				"see:[#5](https://github.com/acme/project/pull/5)",
+		},
+		{
+			name:     "already linked pr number",
+			template: template,
+			text:     "text [#12](https://github.com/acme/project/pull/12) text",
+			expected: "text [#12](https://github.com/acme/project/pull/12) text",
+		},
+		{
+			name:     "pr number of another repository",
+			template: template,
+			text:     "text owner/repo#12 (owner/repo#13) text",
+			expected: "text owner/repo#12 (owner/repo#13) text",
+		},
+		{
+			name:     "url fragments and entities",
+			template: template,
+			text: "https://example.com/page#12 https://example.com/#13 (https://example.com/a#14) &#15; foo#16 " +
+				"https://example.com/path:#17 https://example.com/a(#18) https://example.com/a,#19;#20",
+			expected: "https://example.com/page#12 https://example.com/#13 (https://example.com/a#14) &#15; foo#16 " +
+				"https://example.com/path:#17 https://example.com/a(#18) https://example.com/a,#19;#20",
+		},
+		{
+			name:     "pr numbers after markdown links and autolinks",
+			template: template,
+			text:     "[docs](https://example.com),#12 <https://example.com>,#13",
+			expected: "[docs](https://example.com),[#12](https://github.com/acme/project/pull/12) " +
+				"<https://example.com>,[#13](https://github.com/acme/project/pull/13)",
+		},
+		{
+			name:     "pr number at line start after other lines",
+			template: template,
+			text:     "text\n#123 text",
+			expected: "text\n[#123](https://github.com/acme/project/pull/123) text",
+		},
 	}
 
 	for _, tt := range tests {

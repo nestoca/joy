@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"text/template"
+	"unicode"
 
 	"github.com/Masterminds/sprig/v3"
 	"golang.org/x/mod/semver"
@@ -245,13 +246,20 @@ func renderMessage(messageTemplate string, info *PromotionInfo) (string, error) 
 	return message.String(), nil
 }
 
-var pullRequestReferenceRegex = regexp.MustCompile(`(?m)(^|\s)#(\d+)\b`)
+// pullRequestReferenceRegex matches #N at the start of a line, or after whitespace or an opening parenthesis or
+// separator, like squash merge titles "fix: something (#123)". It leaves alone references that are already links
+// "[#123](...)", that name another repository "owner/repo#123", URL fragments "https://host/path#123", and
+// entities "&#123;". RE2 has no lookbehind, so the preceding character is captured and kept.
+var pullRequestReferenceRegex = regexp.MustCompile(`(?m)(^|[\s(,;:])#(\d+)\b`)
 
 func injectPullRequestLinks(repo string, text string) (string, error) {
 	// Iterate over the matches in reverse order, to prevent replacement from offsetting indexes
 	matches := pullRequestReferenceRegex.FindAllStringSubmatchIndex(text, -1)
 	for i := len(matches) - 1; i >= 0; i-- {
 		match := matches[i]
+		if isInURL(text, match[4]-1) {
+			continue
+		}
 		prefix := text[match[2]:match[3]]
 		prNumber := text[match[4]:match[5]]
 		replacement := fmt.Sprintf("[#%s](https://github.com/%s/pull/%s)", prNumber, repo, prNumber)
@@ -259,4 +267,14 @@ func injectPullRequestLinks(repo string, text string) (string, error) {
 	}
 
 	return text, nil
+}
+
+// isInURL reports whether the "#" at hashIndex belongs to a URL, like the fragment of "https://host/path:#12",
+// by looking for a scheme in the word it is part of. A word ends at whitespace, and at the ")" or ">" closing a
+// Markdown link "[docs](https://host)" or an autolink "<https://host>", so "[docs](https://host),#12" still links.
+func isInURL(text string, hashIndex int) bool {
+	wordStart := strings.LastIndexFunc(text[:hashIndex], func(r rune) bool {
+		return unicode.IsSpace(r) || r == ')' || r == '>'
+	}) + 1
+	return strings.Contains(text[wordStart:hashIndex], "://")
 }
