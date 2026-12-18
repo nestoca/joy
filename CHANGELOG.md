@@ -1,3 +1,10 @@
+## [0.113.0](https://github.com/nestoca/joy/compare/v0.112.0...v0.113.0) (2026-12-18)
+
+
+### Features
+
+* **PLT-7663:** support mirrord overrides for cluster run ([6934c19](https://github.com/nestoca/joy/commit/6934c19372c8c4fc76f2851478586394e75f2e1a))
+
 ## [0.112.0](https://github.com/nestoca/joy/compare/v0.111.0...v0.112.0) (2026-12-10)
 
 
