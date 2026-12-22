@@ -64,7 +64,7 @@ Give OrbStack at least 8 CPUs with `orbctl config set cpu 8`.
 
 The setup creates a k3d cluster named `local`, which gives the context `k3d-local`. It then installs 21 dependencies (17 Helm charts and 4 manifests), along with `m2m-tokens` and `tenants`. This takes a long time.
 
-With `--deploy` the setup also applies every release. It then keeps running to refresh the registry login, so stop it with Ctrl-C once the pods are up. To apply the releases again, or after you change anything in the catalog at `~/.joy`, run:
+With `--deploy` the setup also applies every release. It then prints `Deploy finished` and keeps running to refresh the registry login, so stop it with Ctrl-C once the pods are up. To apply the releases again, or after you change anything in the catalog at `~/.joy`, run:
 
 ```sh
 joy alpha cluster -e local deploy
@@ -127,7 +127,7 @@ A missing `helm` fails the setup with `helm: command not found`. Install it with
 
 ### The setup stalls partway through
 
-The setup waits quietly in two places. One is the volume steps, which wait for a volume to become `Available`. The other is watch mode, once `--deploy` has finished.
+The setup waits quietly in two places. One is the volume steps, which wait for a volume to become `Available`. The other is watch mode, which starts once `--deploy` has finished and prints a line saying so.
 
 A Helm source that never becomes ready fails after 10 minutes, and a required project fails after about 3 minutes. List the pods that are not running:
 
