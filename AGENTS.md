@@ -14,7 +14,7 @@ Before you write or change Go, read the Go conventions for each topic your chang
 
 | Path | Owns |
 |---|---|
-| `cmd/joy/` | The `joy` commands, one file per command with its tests beside it. `testdata/` holds their golden inputs. |
+| `cmd/joy/` | The `joy` commands, grouped into files by command group. Tests sit beside the files that have them. `testdata/` holds their golden inputs. |
 | `cmd/lock-migrator/`, `cmd/tag-migrator/` | Two separate programs that rewrite catalog YAML. The `joy` binary does not build them in. |
 | `internal/` | Packages the CLI uses and no other module can import: `release` (render, promote, validate), `pr`, `git`, `k8s` (clusters), `secret` (sealed secrets), `preview`, `yml` (YAML edits), `patch` (RFC 6902 patches) and `config`. |
 | `pkg/` | Packages other modules can import, such as `pkg/catalog`, which reads the catalog, and `pkg/helm`. |
