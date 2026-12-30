@@ -255,16 +255,19 @@ func Deploy(ctx context.Context, cluster k8s.ClusterDefinition, watch bool, proj
 		return paths, dirs
 	}()
 
+	initial := make(chan string, len(filepaths))
+	for path := range filepaths {
+		initial <- path
+	}
+	close(initial)
+
+	if !watch {
+		k8s.DeployResources(ctx, k8s.DeployResourcesParams{Cluster: cluster, Files: initial})
+		return nil
+	}
+
 	fileChan, err := func() (chan string, error) {
 		c := make(chan string, len(filepaths))
-		for path := range filepaths {
-			c <- path
-		}
-
-		if !watch {
-			close(c)
-			return c, nil
-		}
 
 		watcher, err := fsnotify.NewWatcher()
 		if err != nil {
@@ -312,9 +315,14 @@ func Deploy(ctx context.Context, cluster k8s.ClusterDefinition, watch bool, proj
 	var wg sync.WaitGroup
 	defer wg.Wait()
 
-	if watch {
-		wg.Go(func() { cluster.Registries.WatchAuth(ctx, cluster.KubeContext) })
+	wg.Go(func() { cluster.Registries.WatchAuth(ctx, cluster.KubeContext) })
+
+	k8s.DeployResources(ctx, k8s.DeployResourcesParams{Cluster: cluster, Files: initial})
+	if ctx.Err() != nil {
+		return nil
 	}
+	fmt.Fprintln(os.Stderr, "Initial apply finished. Watching for file changes and refreshing the registry login. Press Ctrl-C to stop.")
+
 	wg.Go(func() { k8s.DeployResources(ctx, k8s.DeployResourcesParams{Cluster: cluster, Files: fileChan}) })
 
 	return nil

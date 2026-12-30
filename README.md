@@ -46,6 +46,10 @@ $ brew upgrade joy
 
 Download from GitHub [releases](https://github.com/nestoca/joy/releases/latest) and put the binary somewhere in your $PATH.
 
+## Running a local cluster
+
+See [Run Nesto services on the local cluster](docs/local-cluster.md).
+
 ## Cloning your catalog repo
 
 ```
