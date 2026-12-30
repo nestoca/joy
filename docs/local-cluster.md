@@ -2,13 +2,13 @@
 
 This page covers setting up the local k3d cluster that `joy` manages, and fixing the problems we hit along the way. It replaces the Kubernetes cluster that OrbStack used to provide.
 
-Last verified: 2026-12-15, on an Apple silicon Mac with joy v0.112.0, k3d v5.9.0 and k3s v1.36.4.
+Last verified: 2026-12-30, on an Apple silicon Mac with joy v0.113.0, k3d v5.9.0 and k3s v1.36.4.
 
 ## Before you start
 
 You need:
 
-- A Mac with 32 GB of memory or more. The cluster needs 24 GiB of it for OrbStack, as described below.
+- A Mac with more memory than the OrbStack VM. The VM takes 32 GiB, as described below.
 - OrbStack, running. Check with `orbctl status`, and start it with `orbctl start` if it is stopped.
 - Homebrew, plus the `gcloud` and 1Password (`op`) sign-ins. The setup reads secrets from 1Password.
 - The StrongDM desktop app, installed and signed in.
@@ -16,10 +16,10 @@ You need:
 
 ## Set OrbStack's memory
 
-The whole OrbStack VM has to hold the cluster. At 16 GiB, several pods got OOMKilled. Raise the VM to 24 GiB, then restart it:
+The whole OrbStack VM has to hold the cluster. At 16 GiB, several pods got OOMKilled. At 24 GiB the VM still ran out of memory. Raise it to 32 GiB, then restart it:
 
 ```sh
-orbctl config set memory_mib 24576
+orbctl config set memory_mib 32768
 orbctl stop
 orbctl start
 ```
@@ -70,7 +70,7 @@ With `--deploy` the setup also applies every release. It then prints `Deploy fin
 joy alpha cluster -e local deploy
 ```
 
-The full deploy gave 129 pods: 126 Running, 1 Completed and 2 in Error. The Error pods are explained in [The authorization seeder shows `Error`](#the-authorization-seeder-shows-error).
+Every pod should show `Running` or `Completed`. Completed pods are finished jobs. Jobs that show `Error` are explained in [Jobs show `Error` after a restart](#jobs-show-error-after-a-restart).
 
 ## Check the cluster
 
@@ -79,6 +79,8 @@ kubectl --context k3d-local get pods -A
 ```
 
 Look for pods that are not `Running` or `Completed`.
+
+After OrbStack or the cluster restarts, pods and Argo CD apps can show errors for several minutes. Wait, then check again. On one restart, every service pod was ready about 6 minutes after the restart.
 
 ## Problems we hit, and the fixes
 
@@ -168,14 +170,14 @@ Without `--no-prompt`, the command asks whether to trim trailing whitespace, and
 
 Joy refuses to run other commands while the catalog has uncommitted changes and says `uncommitted catalog changes detected`. Commit or discard your edit first.
 
-### The authorization seeder shows `Error`
+### Jobs show `Error` after a restart
 
-The seeder runs as a job on a schedule. A run that starts during boot can leave 2 `Error` pods. The next run completes, so wait for it before you act.
+Jobs run on a schedule. A run that starts during boot can leave `Error` pods while MySQL is still starting. The authorization seeder and the tax-management onboard jobs can both do this. The next run completes, so wait for it before you act.
 
 Old failed jobs stay in the cluster after a newer run completes. Check that the newest job is `Complete`, then delete the old failed job:
 
 ```sh
-kubectl --context k3d-local get jobs -A | grep seeder
+kubectl --context k3d-local get jobs -A
 kubectl --context k3d-local delete job <old-failed-job-name> -n <namespace>
 ```
 
@@ -199,9 +201,13 @@ To keep the secret fresh, leave `joy alpha cluster -e local auth --watch` runnin
 
 Delete and recreate the cluster only if this does not work, as described in [The setup says it failed to start the cluster](#the-setup-says-it-failed-to-start-the-cluster).
 
+### A pod logs `no migration found for version N`
+
+The database holds a newer schema than the pinned image. The pod fails when it starts. Recreate the cluster, as described in [The setup says it failed to start the cluster](#the-setup-says-it-failed-to-start-the-cluster).
+
 ### Pods crash with `OOMKilled`
 
-Six pods were in `CrashLoopBackOff` with `OOMKilled` as their last termination (exit code 137). Each one died seconds after it started. The cause is that the whole OrbStack VM runs out of memory. Raising the VM to 24 GiB fixed it. See [Set OrbStack's memory](#set-orbstacks-memory).
+Six pods were in `CrashLoopBackOff` with `OOMKilled` as their last termination (exit code 137). Each one died seconds after it started. The cause is that the whole OrbStack VM runs out of memory. Raising the VM to 32 GiB fixed it. See [Set OrbStack's memory](#set-orbstacks-memory).
 
 To confirm the last termination reason for a pod, run:
 

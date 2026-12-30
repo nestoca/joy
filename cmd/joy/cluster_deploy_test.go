@@ -18,7 +18,6 @@ import (
 	"github.com/nestoca/joy/pkg/catalog"
 )
 
-// Intent: the captain asked for a console line when setup --deploy finishes its apply and enters watch mode, saying Ctrl-C stops it.
 func TestDeployWatchPrintsLineAfterApplyAndBeforeWatch(t *testing.T) {
 	const finishedPrefix = "Deploy finished."
 	const applied = "applied environments/local/env.yaml"
