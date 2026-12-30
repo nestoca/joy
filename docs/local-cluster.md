@@ -174,6 +174,8 @@ kubectl --context k3d-local delete job <old-failed-job-name> -n <namespace>
 
 Pods that pull from `northamerica-northeast1-docker.pkg.dev/nesto-ci-78a3f2e6` fail with a 401 from the registry once the `gar-images` pull secret expires. The token in it lasts about an hour.
 
+The refresh writes `gar-images` only to the namespaces listed under `registries.gar.namespaces` in `~/.joy/environments/local/cluster.yaml`, or to `default` when none are listed. If a failing pod runs in another namespace, add it to that list first. Its secret stays expired otherwise, and deleting the pod does not fix the pull.
+
 Refresh the secret, then delete the failing pods so they pull again:
 
 ```sh
