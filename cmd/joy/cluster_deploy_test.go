@@ -33,7 +33,7 @@ type deployWatchFixture struct {
 	lines   chan string
 }
 
-func newDeployWatchFixture(t *testing.T, registries k8s.Registries, kubectlScript string) *deployWatchFixture {
+func newDeployWatchFixture(t *testing.T, kubectlScript string) *deployWatchFixture {
 	t.Helper()
 
 	catalogDir := t.TempDir()
@@ -56,7 +56,7 @@ func newDeployWatchFixture(t *testing.T, registries k8s.Registries, kubectlScrip
 
 	return &deployWatchFixture{
 		ctx:     catalog.ToContext(context.Background(), cat),
-		cluster: k8s.ClusterDefinition{KubeContext: "k3d-local", Env: env, Cat: cat, Registries: registries},
+		cluster: k8s.ClusterDefinition{KubeContext: "k3d-local", Env: env, Cat: cat},
 		envPath: envPath,
 		binDir:  binDir,
 		lines:   captureStderrLines(t),
@@ -116,7 +116,7 @@ func countLines(lines []string, prefix string) int {
 
 func TestDeployWatchPrintsLineAfterApplyAndBeforeWatch(t *testing.T) {
 	// Every apply succeeds without touching a cluster.
-	fixture := newDeployWatchFixture(t, nil, "#!/bin/sh\nexit 0\n")
+	fixture := newDeployWatchFixture(t, "#!/bin/sh\nexit 0\n")
 
 	ctx, cancel := context.WithCancel(fixture.ctx)
 	defer cancel()
@@ -140,9 +140,9 @@ func TestDeployWatchStartsRegistryRefreshBeforeInitialApply(t *testing.T) {
 	// The refresh reads the expiry first, so its marker file appears before any apply.
 	// The kubectl stand-in waits for that marker, and fails if it never appears.
 	expiresInScript := "#!/bin/sh\ntouch " + refreshMarker + "\necho 3600\n"
-	kubectlScript := "#!/bin/sh\ni=0\nwhile [ ! -f " + refreshMarker + " ]; do\n  i=$((i+1))\n  [ $i -gt 100 ] && exit 1\n  sleep 0.05\ndone\nexit 0\n"
+	kubectlScript := "#!/bin/sh\nattempts=0\nwhile [ ! -f " + refreshMarker + " ]; do\n  attempts=$((attempts+1))\n  [ $attempts -gt 100 ] && exit 1\n  sleep 0.05\ndone\nexit 0\n"
 
-	fixture := newDeployWatchFixture(t, nil, kubectlScript)
+	fixture := newDeployWatchFixture(t, kubectlScript)
 	expiresIn := filepath.Join(fixture.binDir, "expires-in")
 	require.NoError(t, os.WriteFile(expiresIn, []byte(expiresInScript), 0o755))
 	fixture.cluster.Registries = k8s.Registries{

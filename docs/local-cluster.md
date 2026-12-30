@@ -71,7 +71,7 @@ With `--deploy` the setup also applies every release. When the apply ends, it pr
 joy alpha cluster -e local deploy
 ```
 
-Joy refuses to run other commands while the catalog has uncommitted changes and says `uncommitted catalog changes detected`. Commit or discard your edit first.
+`deploy` applies the catalog as it is on disk, so it applies uncommitted edits. Other commands that read the catalog, such as `joy release list`, refuse to run while the catalog has uncommitted changes and say `uncommitted catalog changes detected`. Commit or discard your edit first.
 
 Every pod should show `Running` or `Completed`. Completed pods are finished jobs. Jobs that show `Error` are explained in [Jobs show `Error` after a restart](#jobs-show-error-after-a-restart).
 
@@ -139,7 +139,7 @@ A missing `helm` fails the setup with `helm: command not found`. Install it with
 
 ### The setup stalls partway through
 
-The setup waits quietly in two places. One is the volume steps, which wait for a volume to become `Available`. The other is watch mode, which starts once `--deploy` has finished and prints a line saying so.
+The setup waits quietly in two places. One is the volume steps, which wait for a volume to become `Available`. The other is watch mode, which starts once the initial apply ends. The command then prints `Initial apply finished` and keeps watching.
 
 A Helm source that never becomes ready fails after 10 minutes, and a required project fails after about 3 minutes. List the pods that are not running:
 
