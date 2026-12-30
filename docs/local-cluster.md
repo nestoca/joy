@@ -80,7 +80,7 @@ kubectl --context k3d-local get pods -A
 
 Look for pods that are not `Running` or `Completed`.
 
-After OrbStack or the cluster restarts, pods and Argo CD apps can show errors for several minutes. Wait, then check again. On one restart, every service pod was ready about 6 minutes after the restart.
+After OrbStack or the cluster restarts, pods and Argo CD apps can show errors for several minutes. Wait for ordinary startup, then check again. A 401 from the registry does not clear by waiting alone. Refresh the pull secret instead, as described in [Pods show `ImagePullBackOff` with a 401 after a restart](#pods-show-imagepullbackoff-with-a-401-after-a-restart). On one restart, every service pod was ready about 6 minutes after the restart.
 
 ## Problems we hit, and the fixes
 
@@ -187,7 +187,7 @@ Pods that pull from `northamerica-northeast1-docker.pkg.dev/nesto-ci-78a3f2e6` f
 
 The refresh writes `gar-images` only to the namespaces listed under `registries.gar.namespaces` in `~/.joy/environments/local/cluster.yaml`, or to `default` when none are listed. If a failing pod runs in another namespace, add it to that list first. Its secret stays expired otherwise, and deleting the pod does not fix the pull.
 
-Refresh the secret, then delete the failing pods so they pull again:
+Refresh the secret, then wait for the pods to pull again. If they still fail, delete them:
 
 ```sh
 gcloud auth login
@@ -195,7 +195,7 @@ joy alpha cluster -e local auth
 kubectl --context k3d-local delete pod <pod-name> -n <namespace>
 ```
 
-Skip `gcloud auth login` if you are still signed in. Kubernetes backs off for up to 5 minutes between pulls, which is why you delete the pods.
+Skip `gcloud auth login` if you are still signed in. Kubernetes waits up to 5 minutes between pulls, so give the pods a few minutes. To make a pod pull straight away, delete it.
 
 To keep the secret fresh, leave `joy alpha cluster -e local auth --watch` running in a spare terminal. `deploy --watch` does the same.
 
