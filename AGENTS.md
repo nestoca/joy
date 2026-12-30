@@ -1,8 +1,8 @@
 # joy
 
-Last verified: 2026-12-21
+Last verified: 2026-12-29
 
-Joy is the `joy` CLI. It deploys project releases to Kubernetes and promotes them across environments. Its state lives in a separate catalog repository of Kubernetes-style YAML files for environments, projects and releases. The CLI reads that catalog, edits it and opens promotion pull requests against it.
+Joy is the `joy` CLI. It promotes project releases across environments. Its state lives in a separate catalog repository of Kubernetes-style YAML files for environments, projects and releases. The CLI reads that catalog, edits it and opens promotion pull requests against it. It does not deploy. ArgoCD detects the catalog changes and deploys them, and that code is not in this repository.
 
 The CLI is the Go module at the repository root. `cmd/joy/` is its entry point.
 
@@ -16,7 +16,7 @@ Before you write or change Go, read the Go conventions for each topic your chang
 |---|---|
 | `cmd/joy/` | The `joy` commands, grouped into files by command group. Tests sit beside the files that have them. `testdata/` holds their golden inputs. |
 | `cmd/lock-migrator/`, `cmd/tag-migrator/` | Two separate programs that rewrite catalog YAML. The `joy` binary does not build them in. |
-| `internal/` | Packages the CLI uses and no other module can import: `release` (render, promote, validate), `pr`, `git`, `k8s` (clusters), `secret` (sealed secrets), `preview`, `yml` (YAML edits), `patch` (RFC 6902 patches) and `config`. |
+| `internal/` | Packages the CLI uses, which only code under the `github.com/nestoca/joy` import path can import: `release` (render, promote, validate), `pr`, `git`, `k8s` (clusters), `secret` (sealed secrets), `preview`, `yml` (YAML edits), `patch` (RFC 6902 patches) and `config`. |
 | `pkg/` | Packages other modules can import, such as `pkg/catalog`, which reads the catalog, and `pkg/helm`. |
 
 Some files are generated. The mocks named `*_mock.go` come from the `//go:generate moq` lines in the interface files. Regenerate them from the repository root with `go generate ./...`, and do not edit them by hand. `make setup` installs `moq`.
