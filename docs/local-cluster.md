@@ -84,19 +84,26 @@ Look for pods that are not `Running` or `Completed`.
 
 ### The `sdm` command is not found
 
-The setup stops at `sdm logout` with `sdm: command not found`. The `/usr/local/bin/sdm` link is missing. Use one of these fixes:
+The setup stops at `sdm logout` with `sdm: command not found`. The `/usr/local/bin/sdm` link is missing.
 
-Run the StrongDM post-install step once, which links the CLI:
+The StrongDM app is in `/Applications` or in `~/Applications`. Point `SDM_APP` at the one that holds it:
 
 ```sh
-sudo /Applications/SDM.app/Contents/Resources/sdm.darwin system desktop post-install
+SDM_APP=/Applications/SDM.app
+[ -d "$SDM_APP" ] || SDM_APP=~/Applications/SDM.app
+```
+
+Then use one of these fixes. Run the StrongDM post-install step once, which links the CLI:
+
+```sh
+sudo "$SDM_APP/Contents/Resources/sdm.darwin" system desktop post-install
 ```
 
 Or link the binary onto your PATH yourself:
 
 ```sh
 mkdir -p ~/bin
-ln -sf /Applications/SDM.app/Contents/Resources/sdm.darwin ~/bin/sdm
+ln -sf "$SDM_APP/Contents/Resources/sdm.darwin" ~/bin/sdm
 ```
 
 Then add this line to `~/.zshrc` and open a new terminal:
@@ -104,6 +111,8 @@ Then add this line to `~/.zshrc` and open a new terminal:
 ```sh
 export PATH="$HOME/bin:$PATH"
 ```
+
+Check that `sdm --version` prints a version before you start the setup.
 
 A failed setup leaves a half-built cluster behind. Run the setup again with `--recreate`, as described in [The setup says it failed to start the cluster](#the-setup-says-it-failed-to-start-the-cluster).
 
