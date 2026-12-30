@@ -312,16 +312,17 @@ func Deploy(ctx context.Context, cluster k8s.ClusterDefinition, watch bool, proj
 		return err
 	}
 
-	k8s.DeployResources(ctx, k8s.DeployResourcesParams{Cluster: cluster, Files: initial})
-	if ctx.Err() != nil {
-		return nil
-	}
-	fmt.Fprintln(os.Stderr, "Deploy finished. Watching for file changes and refreshing the registry login. Press Ctrl-C to stop.")
-
 	var wg sync.WaitGroup
 	defer wg.Wait()
 
 	wg.Go(func() { cluster.Registries.WatchAuth(ctx, cluster.KubeContext) })
+
+	k8s.DeployResources(ctx, k8s.DeployResourcesParams{Cluster: cluster, Files: initial})
+	if ctx.Err() != nil {
+		return nil
+	}
+	fmt.Fprintln(os.Stderr, "Initial apply finished. Watching for file changes and refreshing the registry login. Press Ctrl-C to stop.")
+
 	wg.Go(func() { k8s.DeployResources(ctx, k8s.DeployResourcesParams{Cluster: cluster, Files: fileChan}) })
 
 	return nil

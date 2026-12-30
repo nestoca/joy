@@ -65,7 +65,7 @@ A failed setup leaves a half-built cluster behind. Run the setup again with `--r
 
 The setup creates a k3d cluster named `local`, which gives the context `k3d-local`. It then installs 21 dependencies (17 Helm charts and 4 manifests), along with `m2m-tokens` and `tenants`. This takes a long time.
 
-With `--deploy` the setup also applies every release. When the apply ends, it prints `Deploy finished` and keeps running to refresh the registry login and watch for file changes. Check the output above that line for `failed to process` errors. Then stop it with Ctrl-C once the pods are up. To apply the releases again, or after you change anything in the catalog at `~/.joy`, run:
+With `--deploy` the setup also applies every release. When the apply ends, it prints `Initial apply finished` and keeps running to refresh the registry login and watch for file changes. Check the output above that line for `failed to process` errors. Then stop it with Ctrl-C once the pods are up. To apply the releases again, or after you change anything in the catalog at `~/.joy`, run:
 
 ```sh
 joy alpha cluster -e local deploy
