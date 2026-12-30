@@ -14,12 +14,13 @@ You need:
 - The StrongDM desktop app, installed and signed in.
 - Access to the `nestoca` GitHub org, for the joy and catalog repositories.
 
-## Set OrbStack's memory
+## Set OrbStack's CPUs and memory
 
-The whole OrbStack VM has to hold the cluster. At 16 GiB, several pods got OOMKilled. At 24 GiB the VM still ran out of memory. Raise it to 32 GiB, then restart it:
+The whole OrbStack VM has to hold the cluster. At 16 GiB, several pods got OOMKilled. At 24 GiB the VM still ran out of memory. Raise it to 32 GiB and give it at least 8 CPUs, then restart it:
 
 ```sh
 orbctl config set memory_mib 32768
+orbctl config set cpu 8
 orbctl stop
 orbctl start
 ```
@@ -60,15 +61,17 @@ joy alpha cluster -e local setup --deploy
 
 Add `--recreate` only when a `local` cluster already exists. It deletes that cluster and every workload in it before it builds a new one.
 
-Give OrbStack at least 8 CPUs with `orbctl config set cpu 8`.
+A failed setup leaves a half-built cluster behind. Run the setup again with `--recreate`, as described in [The setup says it failed to start the cluster](#the-setup-says-it-failed-to-start-the-cluster).
 
 The setup creates a k3d cluster named `local`, which gives the context `k3d-local`. It then installs 21 dependencies (17 Helm charts and 4 manifests), along with `m2m-tokens` and `tenants`. This takes a long time.
 
-With `--deploy` the setup also applies every release. It then prints `Deploy finished` and keeps running to refresh the registry login, so stop it with Ctrl-C once the pods are up. To apply the releases again, or after you change anything in the catalog at `~/.joy`, run:
+With `--deploy` the setup also applies every release. When the apply ends, it prints `Deploy finished` and keeps running to refresh the registry login and watch for file changes. Check the output above that line for `failed to process` errors. Then stop it with Ctrl-C once the pods are up. To apply the releases again, or after you change anything in the catalog at `~/.joy`, run:
 
 ```sh
 joy alpha cluster -e local deploy
 ```
+
+Joy refuses to run other commands while the catalog has uncommitted changes and says `uncommitted catalog changes detected`. Commit or discard your edit first.
 
 Every pod should show `Running` or `Completed`. Completed pods are finished jobs. Jobs that show `Error` are explained in [Jobs show `Error` after a restart](#jobs-show-error-after-a-restart).
 
@@ -115,8 +118,6 @@ export PATH="$HOME/bin:$PATH"
 ```
 
 Check that `sdm --version` prints a version before you start the setup.
-
-A failed setup leaves a half-built cluster behind. Run the setup again with `--recreate`, as described in [The setup says it failed to start the cluster](#the-setup-says-it-failed-to-start-the-cluster).
 
 ### The setup says it failed to start the cluster
 
@@ -168,8 +169,6 @@ Paste the ciphertext into the release's env block as `{secret: <ciphertext>}`.
 
 Without `--no-prompt`, the command asks whether to trim trailing whitespace, and it opens a terminal to ask. The flag keeps the bytes unchanged.
 
-Joy refuses to run other commands while the catalog has uncommitted changes and says `uncommitted catalog changes detected`. Commit or discard your edit first.
-
 ### Jobs show `Error` after a restart
 
 Jobs run on a schedule. A run that starts during boot can leave `Error` pods while MySQL is still starting. The authorization seeder and the tax-management onboard jobs can both do this. The next run completes, so wait for it before you act.
@@ -207,7 +206,7 @@ The database holds a newer schema than the pinned image. The pod fails when it s
 
 ### Pods crash with `OOMKilled`
 
-Six pods were in `CrashLoopBackOff` with `OOMKilled` as their last termination (exit code 137). Each one died seconds after it started. The cause is that the whole OrbStack VM runs out of memory. Raising the VM to 32 GiB fixed it. See [Set OrbStack's memory](#set-orbstacks-memory).
+Six pods were in `CrashLoopBackOff` with `OOMKilled` as their last termination (exit code 137). Each one died seconds after it started. The cause is that the whole OrbStack VM runs out of memory. Raising the VM to 32 GiB fixed it. See [Set OrbStack's CPUs and memory](#set-orbstacks-cpus-and-memory).
 
 To confirm the last termination reason for a pod, run:
 
